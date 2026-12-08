@@ -83,7 +83,7 @@ If you were using the old XAI values:
 - Initial BTScan implementation with synthetic XAI metrics (now withdrawn)
 - Tri-modal architecture: Swin + ResNet-50 + EfficientNet-B3
 - SF-1 Spatial Fusion layer
-- Leakage-free validation pipeline
+- Validation pipeline (originally described as leakage-free; corrected in v1.2: no leakage-free or patient-level independence claim)
 
 ---
 

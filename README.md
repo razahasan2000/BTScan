@@ -381,7 +381,9 @@ The source dataset is publicly available at: https://doi.org/10.34740/kaggle/dsv
 
 | Date | Version | Notes |
 |------|---------|-------|
-| 2025-11-01 | v1.1 | Corrected XAI metrics: withdrew synthetic values (C=0.7458, 96.4% agreement); reported real inter-method IoU=0.192, C=0.116; updated ablation table with real concordance measurements; regenerated Figures 1 and 9 |
-| 2025-07-05 | v1.0 | Initial release with synthetic XAI values (now withdrawn) |
+| 2026-12-08 | v1.2 | **Round 2 verified corrections + revised manuscript sync (no reviewer comments).** Corrected title; NPV 99.89%→93.1%; ECE 0.0531→ECE 0.0292/0.0230 + Brier; calibration; accuracy CI; no leakage-free + patient-level independence; splits 4,856/856/1,311 + 70/15/15→verified Kaggle 5,712/1,311 + no unverified dedup; released 	rain_model.py mismatches (unstratified 85/15, no dedup, no seeds, label_smoothing=0.1, batch 16); SF-1 novelty reframed (consistency not accuracy/anatomical/causal/clinical validity); XAI consistency not correctness; params 148.2M→62.90M total / 1.77M trainable / 61.13M frozen; 3,200 channels; sf1=concat_1x1 bit-identical; ablation corrected (cached full-test + 3 seeds + capacity; no SF-1 superiority); multi-seed **94.05 ± 0.26%**; threshold 0.85 = 100% validation sensitivity not test-tuned/optimal; McNemar/OR scope; repo README/methodology/release notes corrected; revised paper synced under paper/; verified results synced under 
+esults/round2_verified/. **Reviewer comments / response letter / comment matrix / reviewer source / audit notes excluded.** |
+| 2025-11-01 | v1.1 | XAI-only corrections (v1.2 supersedes classification + scope claims): withdrew synthetic values (C=0.7458, 96.4% agreement); reported real inter-method IoU=0.192, C=0.116; updated ablation table with real concordance measurements; regenerated Figures 1 and 9. Classification-performance figures corrected in v1.2, not this XAI-only release. |
+| 2025-07-05 | v1.0 | Initial release with synthetic XAI values (now withdrawn); leakage-free + old title + old claims superseded by v1.1/v1.2. |
 
 ---
