@@ -6,6 +6,7 @@
 \usepackage{graphicx}
 \usepackage{caption , subcaption}
 \usepackage{booktabs}
+\providecommand{\url}[1]{\texttt{#1}}
 
 % Remove template preprint / publisher footer; show only date on title page.
 \makeatletter
@@ -411,6 +412,7 @@
 
 
                 \subsection{Statistical Significance and Probability Calibration}
+\label{sec:statistical_calibration}
 
                 McNemar's test was conducted to compare BTScan against several strong baseline architectures. While the proposed model showed numerically superior performance in two of the three baseline comparisons (odds ratios 1.35 and 1.38), \textbf{the differences did not reach statistical significance at $\alpha = 0.05$ (all $p > 0.05$)}. The detailed contingency tables and test statistics are provided in Table \ref{tab:mcnemar}.
 
@@ -825,14 +827,28 @@
 
 
                 \section*{Data Availability}
+The imaging data analyzed in this study are obtained from the publicly available Kaggle Brain Tumor MRI Dataset (DOI: \url{https://doi.org/10.34740/kaggle/dsv/14832123}), comprising 7,023 images in its official partition (5,712 training and 1,311 testing images; class totals: Glioma 1,621, Meningioma 1,645, Pituitary 1,757, and No Tumor 2,000). The source dataset does not include patient identifiers, so patient-level independence cannot be guaranteed. The custom stratified 4,856/856/1,311 split files and perceptual-hashing/SSIM deduplication cluster logs from the initial study configuration were not archived and therefore cannot be independently reproduced. To ensure full transparency and reproducibility for all new multi-seed, threshold-sensitivity, and ablation experiments, the verified official partition counts, the reproducible stratified 85/15 training/validation split (4,855/857 images) of the official training set, split-reconstruction scripts, and verification logs are provided in the public repository at \url{https://github.com/razahasan2000/BTScan}.
 
-                The dataset is the public Kaggle Brain Tumor MRI Dataset (DOI https://doi.org/10.34740/kaggle/dsv/14832123; official split Training 5,712 / Testing 1,311; totals Glioma 1,621, Meningioma 1,645, Pituitary 1,757, NoTumor 2,000). \textbf{We verified source-dataset composition on disk but cannot verify patient-level independence; patient-level data are unavailable.} Split/deduplication artifacts are not claimed unless explicitly included; verification scripts for reported checks are provided in the code repository.
+\section*{Code Availability}
+The complete implementation of the BTScan framework---including the SF-1 Spatial Fusion layer, model training and evaluation scripts, statistical testing routines, multi-method XAI attribution and binarization-sensitivity pipelines, and verification artifacts---is publicly available at \url{https://github.com/razahasan2000/BTScan}. Trained model weights are distributed separately rather than via Git Large File Storage (Git LFS), with download instructions documented in the repository. Verification scripts and saved outputs accompanying the manuscript enumerate which reported results were directly verified from saved predictions and new experimental runs:
+\begin{itemize}
+  \item released-checkpoint test metrics and confusion matrix in Table~\ref{tab:performance} and Figure~\ref{fig:confusion_matrix};
+  \item calibration and Brier recomputations in Section~\ref{sec:statistical_calibration};
+  \item real-attribution XAI consensus, region-overlap, binarization, faithfulness, and sanity checks in Section~\ref{sec:xai_results};
+  \item full-model multi-seed retraining in Tables~\ref{tab:multiseed}--\ref{tab:multiseed_mcnemar};
+  \item 3-seed cached-feature ablations in Tables~\ref{tab:cached_ablation}--\ref{tab:params}
+\end{itemize}
+versus legacy artifacts that could not be independently re-verified from original files:
+\begin{itemize}
+  \item original baseline per-sample predictions in Table~\ref{tab:mcnemar};
+  \item full end-to-end baseline retraining;
+  \item original 15-No-Tumor validation predictions;
+  \item per-fold cross-validation predictions in Figure~\ref{fig:cross_validation};
+  \item legacy Figure~\ref{fig:pareto}
+\end{itemize}
+The synthetic XAI heatmap values from the initial submission have been completely withdrawn and replaced by the verified pipeline outputs in the repository.
 
-                \section*{Code Availability}
-
-                The implementation (SF-1, training, evaluation, statistical tests, XAI pipeline, verification scripts) is publicly available at https://github.com/razahasan2000/BTScan . Model weights are distributed separately. Split/deduplication artifacts are not claimed unless explicitly included; verification artifacts for reported checks are provided. We state which results were verified versus not verified in the accompanying verification tables.
-
-                \section*{Author Contributions}
+\section*{Author Contributions}
 
                 The authors confirm their contributions to the research and the preparation of this manuscript as follows:
                 \begin{itemize}
@@ -843,10 +859,9 @@
                 \end{itemize}
 
                 \section*{Acknowledgments}
+During the preparation and revision of this manuscript, the authors used an assistive AI language tool solely for language polishing, grammar correction, and improving the clarity and readability of author-written text. The tool was not used for study design, data generation, model training, statistical analysis, figure creation, or bibliographic reference generation. All content was carefully reviewed, edited, and verified by the authors, who take full responsibility for the accuracy and integrity of the published work.
 
-                An assistive AI language tool was used for clarity/language rewriting only; it was not used to generate data, results, references, or figures, and the authors verified all content.
-
-                \section*{Conflict of Interest}
+\section*{Conflict of Interest}
 
                 The authors declare that there are no conflicts of interest, financial or otherwise, related to the research presented in this manuscript. This work was conducted without commercial funding or industry relationships that could influence the reported outcomes.
 

@@ -1,0 +1,6 @@
+class,official_training,official_testing,total
+glioma,1321,300,1621
+meningioma,1339,306,1645
+notumor,1595,405,2000
+pituitary,1457,300,1757
+TOTAL,5712,1311,7023
