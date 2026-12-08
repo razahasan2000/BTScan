@@ -10,7 +10,7 @@
 | NPV | No Tumor NPV 99.89% | Binary tumour-positive NPV = TN/(TN+FN) = 404/434 = **93.1%** |
 | NoTumor recall | No Tumor Recall 99.75% | NoTumor recall / specificity for tumour **99.75%** |
 | Tumour metrics | clinical triage 99.75 recall + 99.89 NPV | Tumour sensitivity **96.69%**; PPV **0.9989**; NPV **0.9309**; 30 missed tumours (28 meningioma); 1 FP |
-| ECE | ECE 0.0531 | ECE fixed-15 **0.0292**; adaptive-15 **0.0230**; Brier multiclass **0.0245**; Brier top-1 **0.0483** |
+| ECE | ECE 0.0531 | ECE fixed-15 **0.0292**; adaptive-15 **0.0233**; Brier multiclass **0.0245**; Brier top-1 **0.0483** |
 | Splits | Leakage-free + pHash/SSIM + 70/15/15 + 4,856/856/1,311 | Verified Kaggle Training **5,712** + Testing **1,311**; no patient-level independence; no leakage-free claim; released `train_model.py` unstratified 85/15 + no dedup + no seeds + `label_smoothing=0.1` + batch 16 |
 | Accuracy CI | [92.1%, 94.7%] | Verified accuracy **93.44%**; 95% CI **[92.6%, 94.3%]** (see revised paper); F1 **0.933**; MCC **0.9123**; Kappa **0.9118** |
 | Params | 148.2M / 145M / 110M / 80.4M etc. | Full SF-1 **62.90M total / 1.77M trainable / 61.13M frozen**; per-config verified `results/round2_verified/model_params.json`; 3,200 input channels |
@@ -58,7 +58,7 @@ The previously reported XAI metrics (C = 0.7458, agreement rate = 96.4%) were **
 - Weighted F1 verified: 0.933 (recomputed 0.93346); MCC 0.9123; Kappa 0.9118
 - NoTumor recall / specificity for tumour: 99.75%; corrected binary tumour-positive NPV 93.1% (earlier NPV 99.89% was wrong; corrected in v1.2)
 - Tumour sensitivity 96.69%; PPV 0.9989; 30 missed tumours (28 meningioma); 1 FP
-- Calibration corrected in v1.2: ECE fixed-15 0.0292; adaptive-15 0.0230; Brier multiclass 0.0245; Brier top-1 0.0483 (earlier ECE 0.0531 was wrong)
+- Calibration corrected in v1.2: ECE fixed-15 0.0292; adaptive-15 0.0233; Brier multiclass 0.0245; Brier top-1 0.0483 (earlier ECE 0.0531 was wrong)
 
 ### Files Updated in This Release
 - `README.md` — Complete rewrite with corrected metrics
