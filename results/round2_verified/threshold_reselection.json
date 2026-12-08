@@ -1,0 +1,161 @@
+{
+  "note": "Round-2 fixed split: 239 NoTumor validation images. Threshold rule: predict NoTumor if p(NoTumor)>=t, else tumour. Selected threshold = largest t with 0 false negatives on validation.",
+  "results": {
+    "seed42": {
+      "val_at_0_85": {
+        "threshold": 0.85,
+        "tp": 618,
+        "fp": 36,
+        "fn": 0,
+        "tn": 203,
+        "sensitivity": 1.0,
+        "specificity": 0.8493723849372385,
+        "ppv": 0.944954128440367,
+        "npv": 1.0
+      },
+      "val_selected_threshold": 1.0,
+      "val_at_selected": {
+        "threshold": 1.0,
+        "tp": 618,
+        "fp": 237,
+        "fn": 0,
+        "tn": 2,
+        "sensitivity": 1.0,
+        "specificity": 0.008368200836820083,
+        "ppv": 0.7228070175438597,
+        "npv": 1.0
+      },
+      "test_at_0_85": {
+        "threshold": 0.85,
+        "tp": 906,
+        "fp": 47,
+        "fn": 0,
+        "tn": 358,
+        "sensitivity": 1.0,
+        "specificity": 0.8839506172839506,
+        "ppv": 0.950682056663169,
+        "npv": 1.0
+      },
+      "test_at_selected": {
+        "threshold": 1.0,
+        "tp": 906,
+        "fp": 404,
+        "fn": 0,
+        "tn": 1,
+        "sensitivity": 1.0,
+        "specificity": 0.0024691358024691358,
+        "ppv": 0.6916030534351145,
+        "npv": 1.0
+      },
+      "val_n_notumor": 239,
+      "val_n_tumour": 618
+    },
+    "seed123": {
+      "val_at_0_85": {
+        "threshold": 0.85,
+        "tp": 618,
+        "fp": 46,
+        "fn": 0,
+        "tn": 193,
+        "sensitivity": 1.0,
+        "specificity": 0.8075313807531381,
+        "ppv": 0.9307228915662651,
+        "npv": 1.0
+      },
+      "val_selected_threshold": 1.0,
+      "val_at_selected": {
+        "threshold": 1.0,
+        "tp": 618,
+        "fp": 236,
+        "fn": 0,
+        "tn": 3,
+        "sensitivity": 1.0,
+        "specificity": 0.012552301255230125,
+        "ppv": 0.7236533957845434,
+        "npv": 1.0
+      },
+      "test_at_0_85": {
+        "threshold": 0.85,
+        "tp": 905,
+        "fp": 58,
+        "fn": 1,
+        "tn": 347,
+        "sensitivity": 0.9988962472406181,
+        "specificity": 0.8567901234567902,
+        "ppv": 0.9397715472481828,
+        "npv": 0.9971264367816092
+      },
+      "test_at_selected": {
+        "threshold": 1.0,
+        "tp": 906,
+        "fp": 404,
+        "fn": 0,
+        "tn": 1,
+        "sensitivity": 1.0,
+        "specificity": 0.0024691358024691358,
+        "ppv": 0.6916030534351145,
+        "npv": 1.0
+      },
+      "val_n_notumor": 239,
+      "val_n_tumour": 618
+    },
+    "seed2026": {
+      "val_at_0_85": {
+        "threshold": 0.85,
+        "tp": 618,
+        "fp": 34,
+        "fn": 0,
+        "tn": 205,
+        "sensitivity": 1.0,
+        "specificity": 0.8577405857740585,
+        "ppv": 0.9478527607361963,
+        "npv": 1.0
+      },
+      "val_selected_threshold": 1.0,
+      "val_at_selected": {
+        "threshold": 1.0,
+        "tp": 618,
+        "fp": 236,
+        "fn": 0,
+        "tn": 3,
+        "sensitivity": 1.0,
+        "specificity": 0.012552301255230125,
+        "ppv": 0.7236533957845434,
+        "npv": 1.0
+      },
+      "test_at_0_85": {
+        "threshold": 0.85,
+        "tp": 905,
+        "fp": 50,
+        "fn": 1,
+        "tn": 355,
+        "sensitivity": 0.9988962472406181,
+        "specificity": 0.8765432098765432,
+        "ppv": 0.9476439790575916,
+        "npv": 0.9971910112359551
+      },
+      "test_at_selected": {
+        "threshold": 1.0,
+        "tp": 906,
+        "fp": 404,
+        "fn": 0,
+        "tn": 1,
+        "sensitivity": 1.0,
+        "specificity": 0.0024691358024691358,
+        "ppv": 0.6916030534351145,
+        "npv": 1.0
+      },
+      "val_n_notumor": 239,
+      "val_n_tumour": 618
+    },
+    "pooled": {
+      "selected_threshold_mean": 1.0,
+      "selected_threshold_min": 1.0,
+      "selected_threshold_max": 1.0,
+      "test_sensitivity_at_0_85": 0.9992641648270787,
+      "test_sensitivity_at_selected": 1.0,
+      "test_npv_at_0_85": 0.9981058160058548,
+      "test_npv_at_selected": 1.0
+    }
+  }
+}

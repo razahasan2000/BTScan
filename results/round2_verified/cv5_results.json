@@ -1,0 +1,79 @@
+{
+  "note": "Genuine 5-fold stratified CV on the 5,712 official Training images using cached frozen-backbone features and the deployed SF-1 configuration. The 1,311-image test set is not used. Folds are reproducible from seed 42; they are not the original Round-1 folds, which were never released.",
+  "config": "full_sf1",
+  "epochs": 50,
+  "batch_size": 256,
+  "lr": 0.0001,
+  "seed": 42,
+  "folds": [
+    {
+      "fold": 1,
+      "n_train": 4568,
+      "n_val": 1144,
+      "accuracy": 0.23164335664335664,
+      "f1_macro": 0.09403832505322925,
+      "f1_weighted": 0.08713341307379632,
+      "best_val": 0.23164335664335664,
+      "seconds": 107.5786759853363
+    },
+    {
+      "fold": 2,
+      "n_train": 4569,
+      "n_val": 1143,
+      "accuracy": 0.23097112860892388,
+      "f1_macro": 0.09381663113006397,
+      "f1_weighted": 0.08667573269759192,
+      "best_val": 0.23097112860892388,
+      "seconds": 112.40894937515259
+    },
+    {
+      "fold": 3,
+      "n_train": 4570,
+      "n_val": 1142,
+      "accuracy": 0.23117338003502627,
+      "f1_macro": 0.09388335704125178,
+      "f1_weighted": 0.08681333190504542,
+      "best_val": 0.23117338003502627,
+      "seconds": 112.13849878311157
+    },
+    {
+      "fold": 4,
+      "n_train": 4570,
+      "n_val": 1142,
+      "accuracy": 0.23117338003502627,
+      "f1_macro": 0.09388335704125178,
+      "f1_weighted": 0.08681333190504542,
+      "best_val": 0.23117338003502627,
+      "seconds": 112.52599668502808
+    },
+    {
+      "fold": 5,
+      "n_train": 4571,
+      "n_val": 1141,
+      "accuracy": 0.936897458369851,
+      "f1_macro": 0.9338981807209584,
+      "f1_weighted": 0.936672151904185,
+      "best_val": 0.936897458369851,
+      "seconds": 113.06183981895447
+    }
+  ],
+  "summary": {
+    "accuracy_mean": 0.3723717407384369,
+    "accuracy_sd": 0.31557956651157626,
+    "accuracy_ci95": 0.27661768630768185,
+    "accuracy_per_fold": [
+      0.23164335664335664,
+      0.23097112860892388,
+      0.23117338003502627,
+      0.23117338003502627,
+      0.936897458369851
+    ],
+    "f1_macro_mean": 0.261903970197351,
+    "f1_macro_sd": 0.3756561926290857,
+    "f1_weighted_mean": 0.2568215922971328,
+    "f1_weighted_sd": 0.3800480536419399,
+    "n_folds": 5,
+    "n_total": 5712,
+    "seconds": 566.7012178897858
+  }
+}

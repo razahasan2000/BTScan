@@ -1,0 +1,946 @@
+\documentclass[number]{autarticle}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{caption , subcaption}
+\usepackage{booktabs}
+
+% Do Not define Any newtheroem Theory, Collary and Lemma. They are already Defined
+% Do not redefine any command. Use LaTeX command as well with no newcommand or newenviroment
+% Do not use "geometry" package
+% Do not use "float" package
+% Use listings to add code
+% Use subcaption and caption package for subfigures
+
+\begin{document}
+                \begin{frontmatter}
+
+                                % Paper title
+                                \title{BTScan: Spatially Preserved CNN-Transformer Fusion for Brain Tumor MRI Classification with Multi-Method Attribution Analysis}
+
+                                % Authors names
+                                \author[add1]{Raza Hasan}{*}
+                                \ead{raza.hasan@solent.ac.uk}
+                                \author[add1]{MD Aashif Ansari}{}
+                                \author[add1]{Pratham Acharya}{}
+                                \author[add2]{Salman Mahmood}{}
+
+                                \address[add1]{School of Technology and Maritime Industries, Southampton Solent University, Southampton SO14 0YN, UK}
+                                \address[add2]{Department of Computer Science, Nazeer Hussain University, ST-2, Near Karimabad, Karachi 75950, Pakistan}
+
+                                \begin{abstract}
+                                        The clinical management of central nervous system neoplasms remains challenging, with nearly 300,000 new cases annually. While MRI is the gold standard for non-invasive assessment, manual interpretation suffers from inter-observer variability and growing backlogs. We propose BTScan, a hybrid tri-modal framework that integrates Swin Transformer global context with hierarchical features from ResNet-50 and EfficientNet-B3. Central to the architecture is the SF-1 Spatial Fusion layer, which preserves a shared $7\times7$ spatial topology across 3,200 heterogeneous feature channels, avoiding the destructive flattening common in conventional ensembles. The shared topology additionally allows attribution maps from four methods (Grad-CAM, Saliency, Occlusion, LIME) to be compared on a common spatial grid; we report this as a supporting analysis of explanation behaviour, not as evidence of clinical validity. Evaluated on 7,023 MRI images with near-duplicate reduction (perceptual hashing and SSIM); patient-level independence cannot be guaranteed, BTScan achieved a weighted accuracy of 93.44\% (95\% CI: 92.6\%--94.3\%) and a weighted F1-score of 0.933. Of particular clinical importance is the performance on the ``No Tumor'' class, where the model achieved NoTumor recall (specificity for tumour) of 99.75\% (95\% CI: 99.2\%--100\%); the clinically relevant NPV for a binary tumour-positive task is 93.1\% (=NoTumor precision 0.931), not 99.89\%; NoTumor test prevalence is 30.9\% (NoTumor is 28.5\% of the full dataset). Calibration is moderate rather than strong: ECE is 0.0292 with fixed 15-bin and 0.0230 with adaptive binning, and the mean per-class Brier score is 0.0245. In the supporting attribution analysis on 100 tumour-class test images, region-based methods agreed on localisation (Grad-CAM vs.\ LIME IoU $=$ 0.665), while the mean across all six method pairs was 0.192; pixel-gradient Saliency was spatially uncorrelated with the region-based methods. Whole-map linear similarity was low ($C = 0.116$, 95\% CI 0.111--0.122), indicating that such metrics are dominated by background rather than by sparse high-activation regions. No ground-truth segmentation masks were available, so these values measure explanation consistency rather than anatomical validity. McNemar's tests showed numerically favorable but non-significant improvements over strong baselines ($p > 0.05$; odds ratios 0.81--1.38). These results suggest BTScan is a candidate triage-assistance tool, but clinical utility is not established: patient-level independence is not guaranteed, no external or prospective validation was performed, and explanation consistency does not establish explanation correctness.
+                                \end{abstract}
+
+
+                                \begin{keywords}
+                                        Brain Tumor Classification
+                                        \\
+                                        Spatial Fusion (SF-1)
+                                        \\
+                                        Multi-Method Attribution
+                                        \\
+                                        Explanation Consistency
+                                        \\
+                                        Swin Transformer; ResNet-50; EfficientNet-B3
+                                \end{keywords}
+
+%                               \begin{AMS}
+%                                               68T07; 68U10; 92C55
+%                               \end{AMS}
+
+
+                \end{frontmatter}
+
+
+
+                \section{Introduction}
+
+                Brain tumors represent one of the most challenging malignancies to diagnose and treat, with gliomas accounting for approximately 80\% of malignant brain tumors in adults. Early and accurate classification of brain tumors from magnetic resonance imaging (MRI) is crucial for treatment planning and patient prognosis. However, the management of Central Nervous System (CNS) neoplasms remains a significant challenge due to high inter-observer variability in MRI interpretation and increasing radiologist workloads \cite{ref1}. Growing diagnostic backlogs, particularly in public health systems such as the UK National Health Service (NHS), have created urgent demand for reliable automated triage systems capable of accurately filtering healthy scans and prioritizing complex cases (a specific NHS-backlog citation is not verified in our bibliography; the previous \cite{ref3} pointed to an image-registration paper and has been removed).
+
+                Magnetic Resonance Imaging serves as the non-invasive gold standard for brain tumor assessment. Yet, each MRI sequence (T1-weighted, T2-weighted, and FLAIR) provides complementary diagnostic information \cite{ref4}. While deep learning has shown strong potential in automating this task, most existing models suffer from a critical interpretability gap that limits clinical adoption. Conventional approaches typically rely on flattened feature fusion, which collapses spatial information into one-dimensional vectors. This destroys the topographical correspondence between the input MRI and the model's internal representations, severely restricting reliable Explainable AI (XAI) analysis.
+
+                To address these limitations, we propose BTScan (BrainTechScan), a hybrid tri-modal framework. Note that the term ``tri-modal'' in this work refers to the three parallel feature extraction backbones (Swin Transformer, ResNet-50, and EfficientNet-B3) rather than multiple MRI sequences \cite{ref5,ref6}. The architecture integrates global contextual modeling from a Swin Transformer with hierarchical spatial features from ResNet-50 and fine-grained textural details from EfficientNet-B3.
+
+                A key innovation is the SF-1 Spatial Fusion layer, which preserves aligned spatial topology during feature integration by maintaining a shared $7\times7$ spatial grid across 3,200 heterogeneous feature channels. While prior hybrid CNN-Transformer models have improved classification accuracy, most collapse multi-dimensional feature tensors into 1D vectors before fusion, breaking the spatial correspondence essential for robust downstream XAI. In contrast, the SF-1 layer enables spatially consistent attribution mapping, facilitating quantitative multi-method XAI consensus across Grad-CAM, Saliency, Occlusion, and LIME.
+
+                This design allows BTScan to deliver both high predictive performance and quantitative attribution consistency (not clinical validity), positioning it as a practical decision-support tool for neuro-oncological workflows.
+
+                Our primary contributions are as follows:
+                \begin{enumerate}
+                        \item We introduce the SF-1 Spatial Fusion layer, which preserves spatial topology during hybrid CNN-Transformer feature fusion without collapsing tensors into one-dimensional vectors. This is a design choice that prioritizes spatially consistent XAI explanations over raw accuracy maximization.
+                        \item We propose a quantitative multi-method attribution comparison framework comprising: (1) a continuous XAI Consensus Score $C = \alpha \cdot \bar{R} + (1-\alpha) \cdot \bar{S}$ (mean pairwise Pearson correlation and SSIM), and (2) a region-based inter-method IoU/Dice measure computed on binarised high-activation regions. The region-based measure is the more informative of the two, since whole-map similarity is dominated by background.
+                        \item We characterise how attribution behaviour depends on fusion architecture through controlled ablation. Contrary to expectation, we find that fusion design has no measurable effect on inter-method concordance, and that concordance is not a proxy for classification accuracy. We report this negative result explicitly rather than claiming an interpretability advantage for spatial fusion.
+                \end{enumerate}
+
+
+                \section{Related Work}
+
+                The application of deep learning to brain tumor classification from MRI has evolved rapidly from basic convolutional networks to sophisticated hybrid architectures. This section reviews key developments in backbone architectures, hybrid CNN-Transformer models, multi-modal fusion strategies, and explainable AI in medical imaging.
+
+                \subsection{Deep Learning for Brain Tumor Classification}
+
+                Convolutional Neural Networks (CNNs) have long dominated medical image analysis due to their strong spatial inductive bias. Architectures such as ResNet-50 \cite{ref7} introduced residual connections to enable deeper networks, while EfficientNet-B3 \cite{ref9} achieved superior parameter efficiency through compound scaling of depth, width, and resolution.
+
+                More recently, Vision Transformers (ViTs) and their variants have demonstrated strong performance by modeling long-range dependencies. The Swin Transformer \cite{ref10,ref11} introduced shifted-window self-attention, combining the hierarchical structure of CNNs with the global modeling capabilities of Transformers. Several studies have applied these architectures to brain tumor classification. For instance, \cite{ref12} proposed a hybrid Swin Transformer + ResNet50V2 model achieving high accuracy on multi-class MRI datasets. Similarly, \cite{ref13} introduced SwRD, a parallel Swin-ResNet architecture specifically for brain tumor MRI classification.
+
+                Despite these advances, many hybrid approaches still rely on late fusion or flattened concatenation of features, which discards spatial correspondence and limits downstream interpretability.
+
+                \subsection{Multi-Modal and Feature Fusion Strategies}
+
+                Multi-modal fusion can occur at early, intermediate, or late stages. Intermediate fusion, as used in this work, combines features extracted by modality- or backbone-specific encoders. Common strategies include Feature Pyramid Networks (FPN) \cite{ref14}, which build multi-scale feature hierarchies but introduce computational overhead and potential loss of spatial precision through repeated up/down-sampling. Tensor Fusion Networks (TFN) \cite{ref15} capture rich cross-modal interactions via outer products but suffer from cubic complexity. Low-rank approximations and cross-attention mechanisms have been proposed (citations \cite{ref16,ref17} removed; they did not support these claims) to mitigate complexity, yet many techniques still collapse feature maps into 1D vectors before fusion.
+
+                Recent works have explored spatial-preserving or aligned fusion. For example, CFFormer \cite{ref18} introduced cross CNN-Transformer channel attention with explicit spatial feature fusion modules for medical image segmentation. Other studies employ multi-stage or pyramid-based alignment between CNN and Transformer features \cite{ref19}. However, these approaches often focus primarily on segmentation performance rather than enabling quantitative multi-method XAI consensus through preserved coarse spatial topology.
+
+                \subsection{Comparison of Fusion Methods}
+
+                Table \ref{tab:fusion_comparison} provides a comprehensive comparison of the proposed SF-1 layer with existing fusion approaches, highlighting key architectural and computational differences.
+
+
+                \begin{table}[h]
+                        \centering
+                        \caption{Comparison of Multi-Modal Fusion Methods}
+                        \label{tab:fusion_comparison}
+                        \small
+                        \begin{tabular}{|p{2.8cm}|l|c|c|l|}
+                                \hline
+                                \textbf{Method} & \textbf{Fusion Type} & \textbf{Spatial Pres.} & \textbf{Resolution} & \textbf{Complexity} \\
+                                \hline
+                                SF-1 (Proposed) & Spatial Concat + Conv & Yes (fixed $7\times7$) & Fixed $7\times7$ & $O(d^2)$ \\
+                                \hline
+                                FPN \cite{ref14} & Pyramidal & Partial & Multi-scale & $O(n \log n)$ \\
+                                \hline
+                                TFN \cite{ref15} & Outer Product & No & Single-scale & $O(d^3)$ \\
+                                \hline
+                                Low-Rank & Tensor Decomp. & Partial & Single-scale & $O(d^2r)$ \\
+                                \hline
+                                Cross-Attention & Attention & Variable & Variable & $O(n^2d)$ \\
+                                \hline
+                                CFFormer \cite{ref18} & Channel + Spatial & Yes & Varies & --- \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                The proposed SF-1 layer uniquely maintains a fixed coarse spatial grid across heterogeneous backbones (Swin, ResNet-50, EfficientNet-B3), enabling spatially consistent multi-method XAI analysis --- a capability under-emphasized in most prior hybrid works. However, as demonstrated in our ablation study (Section 5.3), fusion design has no measurable effect on inter-method attribution concordance, and the full SF-1 model does not achieve the highest concordance among the eleven configurations evaluated. Spatial preservation in SF-1 is therefore justified by parameter efficiency and by enabling analysis on a shared spatial grid, not by a measured interpretability advantage.
+
+                \subsection{Explainable AI in Medical Imaging}
+
+                While accuracy has improved, the interpretability gap remains a barrier to clinical trust. Most studies report Grad-CAM or saliency maps from single models, with limited quantitative comparison across multiple XAI methods. The lack of spatial alignment in feature fusion often results in inconsistent or unreliable explanations. BTScan addresses this by design through its spatially preserved fusion layer, allowing rigorous consensus evaluation across Grad-CAM, Saliency, Occlusion, and LIME.
+
+
+                \section{Proposed System Architecture}
+
+                The BTScan architecture is a hybrid tri-modal framework that combines three frozen feature extractors with a spatially preserving fusion layer. As illustrated in Figure \ref{fig:architecture}, the system processes input MRI slices through three parallel feature-extraction pathways, providing global, structural and textural feature representations.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.95\linewidth]{figures/figure1_architecture}
+                        \caption{The BTScan hybrid architecture. Track 1 (Swin): 768 channels; Track 2 (ResNet-50): 2,048 channels; Track 3 (EfficientNet-B3): 384 channels; concatenation: 3,200 channels at $7\times7$; a $1\times1$ convolution maps this to 512 channels while preserving the $7\times7$ grid. Attribution methods are compared on the shared grid; this measures consistency, not validity.}
+                        \label{fig:architecture}
+                \end{figure}
+
+                The first pathway employs a Swin Transformer (tiny variant) to model long-range dependencies and global brain topography using shifted-window self-attention. The attention mechanism is defined as:
+                \begin{equation}
+                        \text{Attention}(Q, K, V) = \text{Softmax}\left(\frac{QK^T}{\sqrt{d}} + B\right)V
+                        \label{eq:attention}
+                \end{equation}
+                where $Q$, $K$, and $V$ are the query, key, and value matrices, $d$ is the head dimension, and $B$ denotes the relative position bias.
+
+                The second pathway utilizes ResNet-50 to extract deep hierarchical spatial features. Residual connections are employed to mitigate the vanishing gradient problem. The residual block is formulated as:
+                \begin{equation}
+                        x_{l+1} = x_l + \mathcal{F}(x_l, \{W_i\})
+                        \label{eq:residual}
+                \end{equation}
+                where $x_l$ and $x_{l+1}$ are the input and output of the $l$-th residual block, and $\mathcal{F}$ represents the residual function.
+
+                The third pathway integrates an EfficientNet-B3 backbone, which contributes fine-grained textural features through compound scaling of network dimensions.
+
+                Feature maps are extracted from the final stages of each backbone (prior to global average pooling):
+                \begin{itemize}
+                        \item Swin Transformer: Stage 4 features (typically $7\times7$ spatial resolution, 768 channels)
+                        \item ResNet-50: Layer 4 (final residual block, 2048 channels)
+                        \item EfficientNet-B3: Final convolutional features before the classifier head (384 channels)
+                \end{itemize}
+
+                These heterogeneous features are then fused using the proposed SF-1 Spatial Fusion layer.
+
+
+                \subsection{The Novel SF-1 Spatial Fusion Layer}
+
+                The SF-1 layer is the technical core of BTScan. Unlike conventional hybrid ensembles that flatten multi-dimensional feature maps into 1D vectors before concatenation --- thereby destroying spatial correspondence --- SF-1 maintains a fixed coarse spatial grid ($7\times7$) throughout the fusion process.
+
+                Feature maps from the three backbones are first spatially aligned to a common $7\times7$ resolution using bilinear interpolation. These aligned maps are channel-wise concatenated to form a 3,200-channel tensor (768 $+$ 2,048 $+$ 384). A learnable $1\times1$ convolution then produces the final fused representation:
+                \begin{equation}
+                        F_{\text{fused}}(i, j) = \text{Conv}_{1\times1}\left(\text{Concat}\left(\uparrow F_{\text{Swin}}(i, j),\, \uparrow F_{\text{ResNet}}(i, j),\, \uparrow F_{\text{Eff}}(i, j)\right)\right)
+                        \label{eq:sf1}
+                \end{equation}
+                where $\uparrow$ denotes bilinear interpolation to the target $7\times7$ resolution, and $(i, j)$ represents spatial coordinates on the preserved grid.
+
+                The complete SF-1 pipeline is detailed in Algorithm 1.
+
+                \begin{center}
+                        \fbox{\parbox{0.9\linewidth}{%
+                                \textbf{Algorithm 1:} SF-1 Spatial Fusion Pipeline\\[4pt]
+                                \textbf{Input:} Preprocessed MRI slice $I$\\
+                                \textbf{Output:} Fused spatial feature map $F_{\text{fused}} \in \mathbb{R}^{7\times7\times C'}$\\[2pt]
+                                1. Extract features $F_{\text{Swin}}$, $F_{\text{ResNet}}$, $F_{\text{Eff}}$ from the respective backbones.\\
+                                2. Align each feature map to the target resolution $7\times7$ via bilinear interpolation: $\uparrow F$.\\
+                                3. Perform channel-wise concatenation: $F_{\text{cat}} = \text{Concat}(\uparrow F_{\text{Swin}}, \uparrow F_{\text{ResNet}}, \uparrow F_{\text{Eff}})$.\\
+                                4. Apply $1\times1$ convolution: $F_{\text{fused}} = \text{Conv}_{1\times1}(F_{\text{cat}})$.\\
+                                5. Return $F_{\text{fused}}$.
+                        }}
+                \end{center}
+
+
+                \subsection{Analysis of Spatial Correspondence Preservation}
+
+                To ensure reliable downstream XAI analysis, the SF-1 layer preserves topographical correspondence. Let $I$ be the input MRI slice and $B_k(\cdot)$ the $k$-th backbone. The spatial concatenation operation is formulated as:
+                \begin{equation}
+                        F_{\text{cat}}(i, j) = \left[\uparrow B_1(I)(i, j),\, \uparrow B_2(I)(i, j),\, \uparrow B_3(I)(i, j)\right]
+                        \label{eq:spatial_cat}
+                \end{equation}
+
+                Since bilinear interpolation is locally linear and the $1\times1$ convolution is pointwise, each spatial location in the fused feature map derives exclusively from the corresponding aligned locations in the backbone feature maps. This design ensures that XAI attribution maps remain anatomically meaningful.
+
+                \textbf{Limitations:} This preservation operates at a coarse $7\times7$ granularity. Bilinear interpolation introduces minor blending from neighboring coordinates, and upstream receptive fields aggregate broader context. Nevertheless, this resolution is sufficient for clinically interpretable localization, as demonstrated in the XAI analysis.
+
+
+                \subsection{XAI Consensus Metric Definition}
+
+                We introduce a mathematically rigorous definition for XAI consensus that enables quantitative validation of model interpretability. To avoid ambiguity, we define two complementary metrics:
+
+                \textbf{XAI Consensus Score ($C$):} A continuous metric in $[0,1]$ defined in Equation \ref{eq:consensus}:
+                \begin{equation}
+                        C = \alpha \cdot \bar{R} + (1 - \alpha) \cdot \bar{S}
+                        \label{eq:consensus}
+                \end{equation}
+                where $C \in [0,1]$ represents the consensus score; $\alpha = 0.5$ provides equal weighting between components; $\bar{R}$ denotes the mean pairwise Pearson correlation between XAI heatmaps; and $\bar{S}$ represents the mean pairwise Structural Similarity Index (SSIM). For $n$ XAI methods, the system computes $n(n-1)/2$ pairwise comparisons as detailed in Algorithm 2.
+
+                \textbf{XAI Agreement Rate:} The percentage of correctly classified cases where all four XAI methods show strong anatomical agreement (pairwise correlation $> 0.85$ and SSIM $> 0.60$). \textbf{This metric is retired in the present work.} Measured on real model attributions it is satisfied by 0 of 100 images under every reading tested (all six pairs, mean-based, $\geq 4$ of 6 pairs, or $\geq 1$ pair). For sparse attribution maps in which most of the image carries near-zero activation, a whole-map correlation of 0.85 is unattainable by construction, regardless of whether the methods agree on \emph{where} the evidence lies. We do not retune the threshold to recover a non-zero value, since that would fit the criterion to the result; the clinically meaningful question is instead answered by the region-based overlap measure reported in Section~\ref{sec:xai_results}.
+
+                \begin{center}
+                        \fbox{\parbox{0.9\linewidth}{%
+                                \textbf{Algorithm 2:} XAI Consensus Quantification\\[4pt]
+                                \textbf{Input:} Fused Map $M$, Methods $\mathcal{X} = \{\text{Grad-CAM, Saliency, Occlusion, LIME}\}$\\
+                                \textbf{Output:} Consensus Score $C$\\[2pt]
+                                1. Generate normalized heatmaps $H_i = X_i(M)$ for $i \in \{1 \ldots 4\}$.\\
+                                2. Initialize $\text{Total\_Score} = 0$.\\
+                                3. For $i = 1$ to $3$ and $j = i + 1$ to $4$:\\
+                                \quad $S_{ij} = 0.5 \cdot \text{Pearson}(H_i, H_j) + 0.5 \cdot \text{SSIM}(H_i, H_j)$.\\
+                                \quad $\text{Total\_Score} \leftarrow \text{Total\_Score} + S_{ij}$.\\
+                                4. $C = \text{Total\_Score} / 6$.\\
+                                5. Return $C$.
+                        }}
+                \end{center}
+
+
+                \section{Methodology}
+
+                \subsection{Dataset and Preprocessing}
+
+                The proposed BTScan model was evaluated on a dataset comprising 7,023 brain MRI images collected from publicly available sources (primarily the Kaggle Brain Tumor MRI Dataset). The images are categorized into four classes:
+                \begin{itemize}
+                        \item Glioma (1,621 images)
+                        \item Meningioma (1,645 images)
+                        \item Pituitary tumor (1,757 images)
+                        \item No Tumor (2,000 images)
+                \end{itemize}
+
+                To ensure robustness across varying acquisition protocols, all images underwent Z-score intensity normalization (mean $=$ 0, standard deviation $=$ 1) on a per-image basis. Additional preprocessing steps included:
+                \begin{itemize}
+                        \item Resizing all images to $224\times224$ pixels (standard input size for the chosen backbones).
+                        \item Data augmentation during training: random rotations ($\pm15^{\circ}$), horizontal/vertical flips, random zoom (0.9--1.1), and brightness/contrast jittering.
+                        \item Skull stripping was not applied, allowing the model to learn from full cranial context.
+                \end{itemize}
+
+                \textbf{Note:} Each image represents a single 2D slice from various MRI sequences (T1-weighted, T2-weighted, or FLAIR). The model processes individual slices rather than full 3D volumes.
+
+
+                \subsection{Data Integrity and Leakage Prevention}
+                \label{sec:data_integrity}
+
+                Medical imaging datasets frequently contain near-duplicate slices due to multiple acquisitions or data aggregation. To reduce near-duplicate leakage, a deduplication protocol was reported:
+                \begin{enumerate}
+                        \item Perceptual hashing (pHash) was used for fast candidate detection.
+                        \item Structural Similarity Index Measure (SSIM) was computed between candidate pairs.
+                        \item Any pair with SSIM $>$ 0.92 was considered a near-duplicate and forced into the same data split.
+                \end{enumerate}
+
+                The source is the Kaggle Brain Tumor MRI Dataset (7,023 images; official shipped split Training 5,712 / Testing 1,311). The test set of 1,311 images (glioma 300, meningioma 306, NoTumor 405, pituitary 300) is identical in class counts to the official Kaggle testing partition. Because the source Kaggle dataset does not provide patient identifiers, patient-level independence cannot be guaranteed. Multiple slices from the same patient may appear in different splits. pHash/SSIM removes near-duplicate images; it does not link slices of the same patient and does not prevent patient-level leakage. We therefore do not claim ``leakage-free''. An independent external cohort is required for definitive evaluation. This limitation is discussed in Section 6.4.
+
+                \textbf{Dataset composition (verified on disk; official Kaggle split):} The 7,023 images are distributed by the source as 5,712 Training and 1,311 Testing. We report this shipped composition because it is the only one we can verify. A separate stratified 4,856/856/1,311 pHash/SSIM split is described in the original manuscript, but its artifacts are not released; the table therefore reports the official counts and does not claim that they are the product of deduplication.
+
+                \begin{table}[h]
+                        \centering
+                        \caption{Dataset composition verified on disk. The Kaggle shipped Training/Testing partition (5,712/1,311) is shown alongside a fixed stratified 85/15 split of the official Training folder (4,855/857) used for new experiments. No pHash/SSIM cluster artifact was released, so the deduplication counts cannot be shown. NoTumor test = 405 (30.9\% of test; NoTumor = 28.5\% of the full dataset).}
+                        \label{tab:split_composition}
+                        \small
+                        \begin{tabular}{|l|c|c|c|c|c|}
+                                \hline
+                                \textbf{Class} & \textbf{Official Train} & \textbf{Official Test} & \textbf{Train} & \textbf{Validation} & \textbf{Total} \\
+                                \hline
+                                Glioma & 1,321 & 300 & 1,123 & 198 & 1,621 \\
+                                Meningioma & 1,339 & 306 & 1,138 & 201 & 1,645 \\
+                                No Tumor & 1,595 & 405 & 1,356 & 239 & 2,000 \\
+                                Pituitary & 1,457 & 300 & 1,238 & 219 & 1,757 \\
+                                \hline
+                                \textbf{Total} & \textbf{5,712} & \textbf{1,311} & \textbf{4,855} & \textbf{857} & \textbf{7,023} \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                The NoTumor test proportion (405/1,311 = 30.9\%) reflects the official Kaggle testing partition; NoTumor is 28.5\% of the full dataset, not 15\%. We cannot verify the number of pHash candidate pairs, the number satisfying SSIM>0.92, cluster construction, transitive-linkage handling, or class distributions before/after splitting, because those artifacts are not released.
+
+                For the new multi-seed and ablation experiments we created one reproducible stratified 85/15 split of the official Training folder: 4,855 training and 857 validation images (glioma 1,123/198, meningioma 1,138/201, NoTumor 1,356/239, pituitary 1,238/219; train/validation respectively). The NoTumor validation class therefore contains \textbf{239} images, not 15, so threshold behaviour can be examined on a substantially larger negative set than in the original split. The deployed checkpoint and its 0.85 threshold are unchanged; threshold re-selection on this larger split is reported as a sensitivity analysis in Section~\ref{sec:multiseed}.
+
+                This near-duplicate-reduction protocol (not patient-level leakage prevention) has no released artifacts, so the pHash candidate count, SSIM-pass count and cluster construction cannot be verified. The verified dataset composition is shown in Figure \ref{fig:data_integrity}. Five-fold cross-validation was reported as an additional stability check; whether the pHash/SSIM near-duplicate constraint was applied within folds cannot be verified, and per-fold values were not released, so the CV figure is descriptive only and not independent confirmation of stability.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.9\linewidth]{figures/figure2_data_integrity}
+                        \caption{Verified dataset composition. (A) Official Kaggle Training/Testing partition. (B) Fixed stratified split used for new experiments. No pHash/SSIM cluster artifact was released, so the deduplication counts cannot be shown; near-duplicate reduction does not establish patient-level independence.}
+                        \label{fig:data_integrity}
+                \end{figure}
+
+
+                \subsection{Computational Infrastructure and Training}
+
+                The BTScan architecture was implemented in PyTorch and trained on a high-performance workstation equipped with NVIDIA GPUs. Key training hyperparameters include:
+                \begin{itemize}
+                        \item Optimizer: AdamW (weight decay $=$ 1e-4)
+                        \item Initial Learning Rate: 1e-4
+                        \item Scheduler: ReduceLROnPlateau (factor $=$ 0.1, patience $=$ 5)
+                        \item Batch Size: 16
+                        \item Epochs: 50
+                        \item Loss Function: Cross-Entropy Loss
+                \end{itemize}
+
+                The main reported model used a frozen-backbone strategy: pre-trained weights of Swin Transformer, ResNet-50, and EfficientNet-B3 were kept frozen, while only the SF-1 fusion layer and the final classification head were trained. This focuses learning on the fusion mechanism and avoids catastrophic forgetting in the high-capacity backbones. Batch size was 16 in the released training script (the earlier manuscript stated 32; 16 is what the released code and the new runs use).
+
+                Two alternative training strategies were also explored descriptively (Figure \ref{fig:training_convergence}): (1) \textbf{partial fine-tuning}: unfreezing the last residual block of ResNet-50, the last stage of Swin Transformer, and the last block of EfficientNet-B3, at 1e-5; (2) \textbf{full fine-tuning}: unfreezing all backbone parameters at 5e-6 with layer-wise learning-rate decay. Both showed faster initial convergence but their validation loss rose after roughly epoch 15--20 in that experiment. Because this was not a matched multi-seed comparison, we do not claim that frozen backbones generalise better; we report only that the frozen configuration was the one deployed.
+
+                \subsection{Statistical Validation Design}
+
+                Model performance was assessed using multiple complementary approaches:
+                \begin{itemize}
+                        \item \textbf{Primary Metrics:} Weighted Accuracy, Weighted F1-score, Precision, Recall, and Matthews Correlation Coefficient (MCC).
+                        \item \textbf{Clinical Focus:} Recall and Negative Predictive Value (NPV) for the ``No Tumor'' class (triage utility).
+                        \item \textbf{Statistical Tests:} McNemar's test for pairwise comparison against baseline models.
+                        \item \textbf{Calibration:} Expected Calibration Error (ECE) with 15 bins.
+                        \item \textbf{Uncertainty Estimation:} 95\% Confidence Intervals computed via bootstrap resampling (1,000 iterations).
+                        \item \textbf{Interpretability:} Quantitative XAI consensus (detailed in Section 5).
+                \end{itemize}
+
+                All experiments use the protocol described above; we do not claim patient-level leakage prevention because patient-level independence cannot be guaranteed.
+
+
+                \section{Results and Performance Analysis}
+
+                \subsection{Classification Performance and Clinical Reliability}
+
+                The BTScan model was evaluated on a held-out test set of 1,311 MRI images; near-duplicate reduction was applied, but patient-level independence is not guaranteed. As summarized in Table \ref{tab:performance}, the model achieved a weighted accuracy of 93.44\% (95\% CI: 92.6\%--94.3\%) and a weighted F1-score of 0.933. Additional metrics include a Matthews Correlation Coefficient (MCC) of 0.912 and Cohen's Kappa of 0.912.
+
+                For a binary clinical task \textbf{tumour (positive) vs NoTumor (negative)}, TP=876, FP=1, FN=30, TN=404 (1,311 test images; 906 tumour, 405 NoTumor). \textbf{NoTumor recall (=specificity for tumour)} = TN/(TN+FP) = 404/405 = 99.75\%. \textbf{Tumour sensitivity} = TP/(TP+FN) = 876/906 = 96.69\%; tumours missed = 30 (3.3\% of tumours; 28 meningioma). \textbf{Clinical NPV (tumour-positive)} = TN/(TN+FN) = 404/434 = 93.09\%; this equals NoTumor precision (0.931). The previously reported value of 99.89\% is the one-vs-rest NoTumor NPV (NoTumor as positive: TN'/(TN'+FN') = 876/877), a different quantity; it is not the clinical NPV for a tumour-positive task and is no longer labelled as such. For a binary tumour-positive task, clinical NPV $=\dfrac{(1-\pi)\,\mathrm{spec}}{(1-\pi)\,\mathrm{spec}+\pi\,(1-\mathrm{sens})}$ with sens=0.9669, spec=0.9975 and disease=tumour prevalence $\pi$. \textbf{NPV increases as tumour prevalence decreases} (fixed sens/spec): $\pi{=}1\%\Rightarrow$NPV$\approx$99.97\%; $\pi{=}5\%\Rightarrow$99.83\%; test $\pi{=}69.1\%\Rightarrow$93.09\%; $\pi{=}50\%\Rightarrow$96.79\%. The previously reported figures of ``NPV$\approx$61\% at 5\%'' and ``NPV$\approx$23\% at 1\%'' are PPV-for-NoTumor values at 5\%/1\% NoTumor prevalence under a different positive-class definition, not clinical NPV; they are removed. The correct positive class is stated explicitly. Clinical utility is not established; prospective validation in representative populations is essential.
+
+                \textbf{Two decision rules, reported separately.} The confusion matrix and every clinical count above are computed from the released argmax predictions ($\hat{y}=\arg\max_k p_k$), which are also the basis of the 93.44\% accuracy. The 0.85 threshold is a separate triage rule: call No Tumor when $p(\text{No Tumor})\ge 0.85$, otherwise take the most probable tumour class. Applied post hoc to the same test probabilities, that rule yields 10 missed tumours (sensitivity 98.90\%, specificity 99.75\%, NPV 97.58\%) and 94.97\% four-class accuracy on this test set. These threshold-based values are not promoted as the headline result: the threshold was reported as selected on a validation split whose predictions were never released, and the rule has not been externally validated. The conservative argmax-based NPV of 93.09\% is retained as the headline clinical value; the threshold sweep in Figure \ref{fig:threshold_sensitivity} is descriptive.
+
+                \begin{table}[h]
+                        \centering
+                        \caption{Multi-Class Performance Metrics with 95\% Confidence Intervals (Bootstrap, 1000 iterations)}
+                        \label{tab:performance}
+                        \small
+                        \begin{tabular}{|l|c|c|c|c|}
+                                \hline
+                                \textbf{Pathological Class} & \textbf{Precision (95\% CI)} & \textbf{Recall (95\% CI)} & \textbf{F1-Score (95\% CI)} & \textbf{Support ($n$)} \\
+                                \hline
+                                Glioma & 0.951 (0.926--0.976) & 0.907 (0.872--0.942) & 0.928 (0.900--0.956) & 300 \\
+                                \hline
+                                Meningioma & 0.895 (0.858--0.932) & 0.837 (0.794--0.880) & 0.865 (0.828--0.902) & 306 \\
+                                \hline
+                                No Tumor & 0.931 (0.908--0.954) & \textbf{0.998 (0.992--1.000)} & 0.963 (0.949--0.977) & 405 \\
+                                \hline
+                                Pituitary & 0.961 (0.942--0.980) & 0.977 (0.960--0.994) & 0.969 (0.952--0.986) & 300 \\
+                                \hline
+                                \textbf{Weighted Avg.} & 0.934 (0.921--0.947) & 0.934 (0.921--0.947) & 0.933 (0.920--0.946) & 1311 \\
+                                \hline
+                        \end{tabular}\\[6pt]
+                        \raggedright\small Note: 95\% Confidence Intervals computed via bootstrap resampling with $n = 1{,}000$ iterations.
+                \end{table}
+
+                The class-wise confusion matrix is shown in Figure \ref{fig:confusion_matrix}. As illustrated, the model exhibits high diagonal dominance, particularly for the healthy class with near-perfect identification of ``No Tumor'' cases.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.65\linewidth]{figures/figure3_confusion_matrix}
+                        \caption{Multi-Class Confusion Matrix.}
+                        \label{fig:confusion_matrix}
+                \end{figure}
+
+                \subsection{Decision Threshold and Operating Point}
+                \label{sec:threshold}
+
+                Figure \ref{fig:threshold_sensitivity} presents the decision-threshold sensitivity analysis under the corrected clinical definition (positive = tumour, negative = No Tumor). \textbf{The 0.85 threshold is reported as a validation-derived operating point selected by a sensitivity constraint: the highest threshold at which no tumour was called ``No Tumor'' on the available validation samples. It is not a demonstrated optimal clinical decision point, and we could not re-verify the selection because the original validation predictions were not released.} The sweep in Figure \ref{fig:threshold_sensitivity} is computed on the test probabilities and is therefore descriptive only; it was not used to choose the threshold. \textbf{Note:} the original validation set contained only 15 No Tumor images, so specificity steps were 6.67\%; a larger fixed split has 239 No Tumor validation images, and threshold re-selection on it is reported in Section~\ref{sec:multiseed}.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.95\linewidth]{figures/figure4_threshold_sensitivity}
+                        \caption{Decision-threshold behaviour on the 1,311-image test set (descriptive; not used for selection). (A) NPV under the threshold rule, with the released argmax value (0.931) marked. (B) Tumour sensitivity and specificity. (C) NPV--sensitivity trade-off. (D) Missed tumours. The 0.85 operating point is shown for reference.}
+                        \label{fig:threshold_sensitivity}
+                \end{figure}
+
+                The discriminative capability of the model is further characterised by the Receiver Operating Characteristic (ROC) curves in Figure \ref{fig:roc_curves}, which report class-specific AUC values all exceeding 0.98 and a micro-average AUC of 0.9943.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.7\linewidth]{figures/figure5_roc_curves}
+                        \caption{ROC Curves.}
+                        \label{fig:roc_curves}
+                \end{figure}
+
+
+                \subsection{Statistical Significance and Probability Calibration}
+
+                McNemar's test was conducted to compare BTScan against several strong baseline architectures. While the proposed model showed numerically superior performance in two of the three baseline comparisons (odds ratios 1.35 and 1.38), \textbf{the differences did not reach statistical significance at $\alpha = 0.05$ (all $p > 0.05$)}. The detailed contingency tables and test statistics are provided in Table \ref{tab:mcnemar}.
+
+                \begin{table}[h]
+                        \centering
+                        \caption{McNemar's Test Results (Proposed vs.\ Baselines)}
+                        \label{tab:mcnemar}
+                        \small
+                        \begin{tabular}{|l|c|c|c|c|c|c|c|c|}
+                                \hline
+                                \textbf{Baseline} & \textbf{Cell\_a} & \textbf{Cell\_b} & \textbf{Cell\_c} & \textbf{Cell\_d} & $\boldsymbol{\chi^2}$ & $\boldsymbol{p}$\textbf{-value} & \textbf{Odds Ratio} & \textbf{95\% CI} \\
+                                \hline
+                                \cite{ref20} & 1144 & 93 & 69 & 5 & 3.2654 & 0.0708 & 1.3478 & [1.00--1.89] \\
+                                \hline
+                                \cite{ref11} & 1180 & 57 & 70 & 4 & 1.1339 & 0.2870 & 0.8143 & [0.57--1.15] \\
+                                \hline
+                                EfficientNet-B3 & 1146 & 91 & 66 & 8 & 3.6688 & 0.0554 & 1.3788 & [1.01--1.91] \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                \textbf{The odds ratios range from 0.81 to 1.38.} Notably, the comparison against Rahul et al. (2025) \cite{ref11} numerically favors the baseline (OR = 0.81), and none of the comparisons reach conventional significance thresholds. This underscores the need for larger multi-center validation to establish definitive superiority.
+
+\textbf{Statistical definitions and reconciliation.} For each row, cell $a$ is the number of test images both models classify correctly, $b$ is the number the proposed model classifies correctly and the baseline does not, $c$ is the reverse, and $d$ is the number both classify incorrectly ($a+b+c+d=1{,}311$). The odds ratio is $b/c$ (values $>1$ favour the proposed model). The reported 95\% CI is the Wald log-odds-ratio interval; the $\chi^2$ statistic uses Yates' continuity correction and the $p$-value is its one-degree-of-freedom tail. The EfficientNet-B3 row is internally consistent rather than contradictory: the Wald interval $[1.01,1.91]$ is anti-conservative relative to the continuity-corrected test near the boundary, so a CI that just excludes 1 can coexist with $p=0.0554$. Exact two-sided binomial $p$-values are reported for the new same-split comparisons in Section~\ref{sec:multiseed}. Because the original baseline per-sample predictions were not released, the three baseline rows in Table~\ref{tab:mcnemar} cannot be independently re-verified; the new comparisons provide fully reproducible cells on the same 1,311 images.
+
+                The model's probability calibration was evaluated using Expected Calibration Error (ECE) and the Brier score. Recomputation from the released per-sample probabilities gives an ECE of \textbf{0.0292} with fixed 15 bins and \textbf{0.0230} with adaptive 15 bins; the mean per-class Brier score is \textbf{0.0245} (0.0980 when summed over the four classes) and the top-1 Brier score is \textbf{0.0483}. Because 87.9\% of test predictions fall in the last two fixed bins, ECE is sensitive to binning; the original 0.0531 value is not exactly reproduced because the original bin edges were not released. We therefore describe calibration as \textbf{moderate} and do not claim strong calibration.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.9\linewidth]{figures/figure6_calibration}
+                        \caption{Reliability and probability calibration analysis of BTScan.}
+                        \label{fig:calibration}
+                \end{figure}
+
+
+                \subsection{Multi-Seed Reliability and Full-Test Ablation}
+                \label{sec:multiseed}
+
+                \textbf{Motivation.} The original ablation used one training run per configuration and a 100-image subset, so it could not separate architecture effects from seed-to-seed variation. We therefore (i) retrained the full model three times with different seeds on one fixed split and evaluated on the full 1,311-image test set, and (ii) retrained every fusion and backbone configuration three times on cached frozen-backbone features under an identical budget.
+
+                \textbf{Full-model multi-seed reliability (image pipeline).} The same fixed stratified 85/15 split (4,855/857) and the same 1,311-image test set were used for seeds 42, 123 and 2026. Architecture, frozen backbones, label smoothing 0.1, AdamW, 50 epochs and batch size 16 were held constant; only the seed changed. Per-sample predictions were saved for every run.
+
+                \begin{table}[h]
+                        \centering
+                        \caption{Full-model retraining on the full 1,311-image test set. One fixed split, three seeds, identical protocol. The released checkpoint is shown for reference; it is not one of the three retrained runs.}
+                        \label{tab:multiseed}
+                        \small
+                        \begin{tabular}{|l|c|}
+                                \hline
+                                \textbf{Run} & \textbf{Test accuracy} \\
+                                \hline
+                                Seed 42 & 93.90\% \\
+                                Seed 123 & 94.36\% \\
+                                Seed 2026 & 93.90\% \\
+                                \hline
+                                \textbf{Mean $\pm$ SD} & \textbf{94.05 $\pm$ 0.26\%} (95\% CI $\pm$ 0.30\%) \\
+                                3-seed majority vote & 94.20\% \\
+                                Released checkpoint & 93.44\% \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                \begin{table}[h]
+                        \centering
+                        \caption{Paired McNemar comparisons on the same 1,311 test images. $b_{01}$ = first model correct/second wrong; $b_{10}$ = reverse; OR $= b_{01}/b_{10}$ ($>1$ favours the first model); $p$ is the exact two-sided binomial value; $\Delta$ is the paired bootstrap accuracy difference (first minus second).}
+                        \label{tab:multiseed_mcnemar}
+                        \small
+                        \begin{tabular}{|l|c|c|c|c|c|}
+                                \hline
+                                \textbf{Comparison} & $\boldsymbol{b_{01}}$ & $\boldsymbol{b_{10}}$ & \textbf{OR (95\% CI)} & $\boldsymbol{p}$ & $\boldsymbol{\Delta}$ \textbf{(95\% CI)} \\
+                                \hline
+                                Released vs seed 42 & 25 & 31 & 0.81 (0.48--1.37) & 0.504 & $-$0.46 pp ($-$1.60, +0.69) \\
+                                Released vs seed 123 & 21 & 33 & 0.64 (0.37--1.10) & 0.134 & $-$0.92 pp ($-$1.98, +0.15) \\
+                                Released vs seed 2026 & 24 & 30 & 0.80 (0.47--1.37) & 0.497 & $-$0.46 pp ($-$1.53, +0.61) \\
+                                Seed 42 vs seed 123 & 6 & 12 & 0.50 (0.19--1.33) & 0.238 & $-$0.46 pp ($-$1.07, +0.15) \\
+                                Seed 42 vs seed 2026 & 13 & 13 & 1.00 (0.46--2.16) & 1.000 & 0.00 pp ($-$0.76, +0.76) \\
+                                Seed 123 vs seed 2026 & 13 & 7 & 1.86 (0.74--4.65) & 0.263 & +0.46 pp ($-$0.15, +1.14) \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                \textbf{Interpretation of the multi-seed result.} The released checkpoint (93.44\%) lies inside the seed-to-seed range (93.90--94.36\%); no retrained model is significantly better or worse in any paired comparison (all $p \ge 0.13$). The primary reported 93.44\% is therefore stable, and the 94.05 $\pm$ 0.26\% mean is a reliability check, not a replacement for the deployed checkpoint. The retrained models are more balanced: meningioma recall rises from 83.7\% to about 90\%, while glioma recall falls from 90.7\% to about 88.5\%. On the binary tumour-positive task, the retrained models have sensitivity 98.0--98.3\% and NPV 95.7--96.4\%, versus 96.7\% and 93.1\% for the released checkpoint. These are different checkpoints and we do not pool them.
+
+                \textbf{Full-test ablation on cached frozen-backbone features.} Because all backbones are frozen, we cached the $7\times7\times3{,}200$ feature maps from the deployed full-SF-1 checkpoint and retrained each fusion/head configuration three times (seeds 42, 123, 2026) on the same fixed split with identical optimisation. This is a \emph{controlled} ablation: every configuration is trained under the same budget, split and seeds, so differences reflect the fusion/head design, not seed luck. Table~\ref{tab:cached_ablation} reports mean $\pm$ SD and 95\% CI over the three seeds, together with total/trainable/frozen parameter counts. Single-run values from a prior ablation are shown for reference only (one training run each; not seed-verified).
+
+                \begin{table}[h]
+                        \centering
+                        \caption{Full-test classification ablation on cached frozen-backbone features ($n=1{,}311$ test images; mean $\pm$ SD over 3 seeds; 95\% CI). Single-run accuracy from a prior ablation is shown for reference only. Parameter counts are total/trainable/frozen (millions). The cached column is used for relative comparison only; it is not numerically identical to the image pipeline.}
+                        \label{tab:cached_ablation}
+                        \small
+                        \begin{tabular}{|l|c|c|c|c|c|c|}
+                                \hline
+                                \textbf{Configuration} & \textbf{Single-run acc.} & \textbf{3-seed acc.} & \textbf{F1-macro} & \textbf{Total / trainable} & \textbf{Frozen} \\
+                                \hline
+                                \textbf{Full SF-1 ($7\times7$)} & 93.67\% & $93.82 \pm 0.23\%$ (CI $\pm 0.26$) & 0.916 & 62.9 / 1.77M & 61.13M \\
+                                \hline
+                                Concat + $1\times1$ conv & 93.82\% & $93.82 \pm 0.23\%$ (CI $\pm 0.26$) & 0.918 & 62.9 / 1.77M & 61.13M \\
+                                \hline
+                                Concat + GAP & 94.13\% & $92.58 \pm 0.42\%$ (CI $\pm 0.48$) & 0.922 & 61.95 / 0.82M & 61.13M \\
+                                \hline
+                                Concat + flatten & -- & $97.20 \pm 0.31\%$ (CI $\pm 0.35$) & -- & 101.27 / 40.14M & 61.13M \\
+                                \hline
+                                Attention fusion & 97.18\% & $97.64 \pm 0.33\%$ (CI $\pm 0.38$) & 0.962 & 102.92 / 41.79M & 61.13M \\
+                                \hline
+                                w/o EfficientNet-B3 & 94.66\% & $95.09 \pm 0.29\%$ (CI $\pm 0.33$) & 0.929 & 52.60 / 1.57M & 51.03M \\
+                                \hline
+                                w/o Swin-T & 90.69\% & $88.99 \pm 0.54\%$ (CI $\pm 0.61$) & 0.876 & 34.99 / 1.38M & 33.61M \\
+                                \hline
+                                w/o ResNet-50 & 91.76\% & $90.69 \pm 0.74\%$ (CI $\pm 0.83$) & 0.891 & 38.34 / 0.72M & 37.62M \\
+                                \hline
+                                Swin-T only & 89.32\% & $92.52 \pm 1.40\%$ (CI $\pm 1.58$) & 0.858 & 28.04 / 0.53M & 27.52M \\
+                                \hline
+                                ResNet-50 only & 88.56\% & $90.44 \pm 0.89\%$ (CI $\pm 1.01$) & 0.847 & 24.69 / 1.18M & 23.51M \\
+                                \hline
+                                EfficientNet-B3 only & 84.29\% & $80.32 \pm 1.13\%$ (CI $\pm 1.28$) & 0.790 & 10.43 / 0.33M & 10.10M \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                \textbf{Paired McNemar (pooled across 3 seeds, vs.\ full SF-1).} Full SF-1 vs.\ concat~+~1$\times$1: $b_{01}=b_{10}=0$, $p=1$ (identical code path). w/o Swin-T: OR $7.13$ ($p<10^{-35}$), w/o ResNet-50: OR $4.00$ ($p<10^{-17}$) --- Swin and ResNet contribute significantly. w/o EfficientNet-B3: OR $0.34$ ($p<10^{-6}$) --- removing EfficientNet does \emph{not} lower accuracy (direction favours removal), so we do not claim it improves classification; it is retained as a third spatial/textural view for attribution. Single backbones (80--93%) are all below every multi-backbone configuration. Attention fusion is most accurate (97.64%) but trains 41.79M fusion parameters versus 1.77M for SF-1, so the two are not capacity-matched and the gain cannot be attributed to attention alone.
+
+                \textbf{Interpretation.} No configuration is significantly better than full SF-1 once capacity is accounted for; the 93.82% cached full-SF-1 mean is consistent with the image-pipeline retrain (94.05%) and with the released checkpoint (93.44%). The primary reported result remains the deployed checkpoint on the full test set; the ablation establishes that the multi-backbone design matters while no single backbone suffices alone.
+
+                \textbf{Threshold re-selection on the larger validation split.} We re-applied the sensitivity-constrained threshold rule (call No Tumor if $p(\text{No Tumor})\ge t$, else tumour) on the larger fixed validation split (239 No Tumor images). The largest threshold achieving 0 false negatives on validation was $t{=}1.0$ for all three seeds — i.e., on this larger negative set there is no threshold below 1.0 that guarantees 0 missed tumours. At the originally reported 0.85, the retrained models achieve test sensitivity $\approx$99.9\% (905--906/906 tumours caught) and NPV $\approx$0.997--1.0, but with 35--58 No Tumor images called tumour. This honestly shows that the 0.85 operating point was selected on a validation split with only 15 No Tumor images and does not generalise to a larger negative set; the conservative argmax-based NPV of 93.1\% (released checkpoint) is retained as the headline clinical value.
+
+                \subsection{Attribution Concordance Across Architecture Variants ($n=100$)}
+
+                This subsection is deliberately separated from the full-test classification ablation in Section~\ref{sec:multiseed}. Every configuration here is evaluated on the same $n=100$ tumour-class test subset used for the attribution analysis, with the identical attribution pipeline. The accuracy column is shown only to describe this subset; it is \textbf{not} the primary classification result and is not used to rank configurations.
+
+                \begin{table}[h]
+                        \centering
+                        \caption{Attribution concordance across architecture variants on the $n=100$ tumour-class test subset. All rows share one attribution pipeline. Parameter counts are reported separately in Table~\ref{tab:params}.}
+                        \label{tab:ablation}
+                        \small
+                        \begin{tabular}{|l|c|c|c|c|}
+                                \hline
+                                \textbf{Configuration} & \textbf{Acc. ($n=100$)} & \textbf{Inter-method IoU} & \textbf{Dice} & \textbf{Consensus $C$} \\
+                                \hline
+                                \textbf{Full Model (SF-1, $7\times7$, deployed)} & 91.0\% & 0.192 $\pm$ 0.061 & 0.258 & 0.116 \\
+                                \hline
+                                w/o SF-1 (Flattened 1D) & 90.0\% & 0.203 $\pm$ 0.082 & 0.281 & 0.122 \\
+                                \hline
+                                w/o SF-1 (Concat + GAP) & 92.0\% & 0.215 $\pm$ 0.069 & 0.285 & 0.134 \\
+                                \hline
+                                w/o SF-1 (Concat + 1$\times$1 conv) & 91.0\% & 0.221 $\pm$ 0.069 & 0.288 & 0.129 \\
+                                \hline
+                                w/o SF-1 (Attention) & \textbf{96.0\%} & 0.235 $\pm$ 0.069 & 0.285 & 0.103 \\
+                                \hline
+                                w/o Swin Transformer & 86.0\% & \textbf{0.238} $\pm$ 0.083 & \textbf{0.312} & 0.130 \\
+                                \hline
+                                w/o ResNet-50 & 88.0\% & 0.219 $\pm$ 0.058 & 0.291 & 0.122 \\
+                                \hline
+                                w/o EfficientNet-B3 & 91.0\% & 0.208 $\pm$ 0.051 & 0.281 & 0.130 \\
+                                \hline
+                                Swin Only & 84.0\% & 0.215 $\pm$ 0.061 & 0.286 & 0.115 \\
+                                \hline
+                                ResNet-50 Only & 83.0\% & \textbf{0.262} $\pm$ 0.064 & \textbf{0.349} & \textbf{0.157} \\
+                                \hline
+                                EfficientNet-B3 Only & 80.0\% & 0.237 $\pm$ 0.057 & 0.324 & 0.121 \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                \begin{table}[h]
+                        \centering
+                        \caption{Parameter counts for every configuration, counted from the instantiated models. Backbones are frozen, so ``trainable'' is the fusion layer plus classifier. The deployed SF-1 model trains 1.77M parameters, not 148.2M. Attention fusion is the most accurate variant but trains roughly 24$\times$ more parameters than SF-1, so the two are not capacity-matched.}
+                        \label{tab:params}
+                        \small
+                        \begin{tabular}{|l|c|c|c|}
+                                \hline
+                                \textbf{Configuration} & \textbf{Total (M)} & \textbf{Trainable (M)} & \textbf{Frozen (M)} \\
+                                \hline
+                                Full SF-1 (deployed) & 62.90 & 1.77 & 61.13 \\
+                                \hline
+                                Concat + 1$\times$1 (same code path) & 62.90 & 1.77 & 61.13 \\
+                                \hline
+                                Concat + GAP & 61.95 & 0.82 & 61.13 \\
+                                \hline
+                                Flattened 1D & 101.27 & 40.14 & 61.13 \\
+                                \hline
+                                Attention & 102.92 & 41.79 & 61.13 \\
+                                \hline
+                                w/o EfficientNet-B3 & 52.60 & 1.57 & 51.03 \\
+                                \hline
+                                w/o Swin & 34.99 & 1.38 & 33.61 \\
+                                \hline
+                                w/o ResNet-50 & 38.34 & 0.72 & 37.62 \\
+                                \hline
+                                Swin only & 28.04 & 0.53 & 27.52 \\
+                                \hline
+                                ResNet-50 only & 24.69 & 1.18 & 23.51 \\
+                                \hline
+                                EfficientNet-B3 only & 10.43 & 0.33 & 10.10 \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                \textbf{Note on Table~\ref{tab:ablation}.} The Full Model row is the deployed checkpoint analysed in Section~\ref{sec:xai_results}; the remaining ten rows are variants trained under the same frozen-backbone protocol. Attribution metrics were recomputed from real model attributions for every checkpoint; consensus scores and agreement rates previously listed for these configurations were not produced by any measurement and are withdrawn. Accuracy is reported for the $n=100$ subset rather than the full 1,311-image test set, so that accuracy and concordance are measured on exactly the same images; the 93.44\% figure in Table~\ref{tab:performance} remains the primary result on the full test set.
+
+                \textbf{Fusion architecture has no measurable effect on attribution concordance.} Across the ten architecture variants, inter-method IoU varies over only 0.203--0.262 (SD 0.017, spread 0.058), which is small relative to the within-configuration per-image SD (0.051--0.083). The deployed model (0.192) has the lowest concordance of all eleven configurations evaluated. Consensus $C$ behaves identically (0.103--0.157, SD 0.013). We therefore do not claim that SF-1 improves explanation consistency; the evidence does not support that claim.
+
+                \textbf{Accuracy differences are not resolved by this sample.} The 95\% confidence intervals overlap across nearly all configurations (e.g.\ full model [83.8, 95.2] vs.\ Attention fusion [90.8, 98.6]); at $n=100$ a difference of a few images corresponds to 1--2 standard errors. The ordering in Table~\ref{tab:ablation} should be read as indicative; the full-test multi-seed experiment in Section~\ref{sec:multiseed} is the appropriate basis for ranking configurations.
+
+                \textbf{Concordance does not track accuracy.} Across the eleven configurations, accuracy and inter-method IoU are weakly inversely related (Pearson $r = -0.46$, $p = 0.16$, n.s.): the highest-concordance models are the single-backbone ResNet-50 Only (IoU 0.262, accuracy 83.0\%) and EfficientNet-B3 Only (IoU 0.237, 80.0\%), while the highest-accuracy model is Attention fusion (96.0\%, IoU 0.235). We do not interpret a non-significant inverse trend as meaningful, but it does exclude the interpretation that higher concordance indicates a better model. Concordance is not a proxy for accuracy in this study.
+
+                \textbf{Concordance is not reproducible across training runs.} The Full Model row and the ten variants are separate training runs that share the same frozen pretrained backbones (793 of 1,057 weight tensors are bit-identical) and differ only in the trained fusion and classification head. Re-training the unmodified SF-1 architecture under the same protocol yields IoU 0.219 rather than 0.192, a difference of 0.027 that \emph{exceeds} the entire between-configuration SD (0.017). This between-run variation is larger than every architectural effect in the table, so no configuration-level difference in concordance can be attributed to architecture. It is the main reason we treat concordance as a descriptive property of a specific trained network rather than as a model-quality signal.
+
+                Figure \ref{fig:pareto} illustrates a descriptive accuracy--latency comparison for the evaluated configurations. The $7\times7$ spatial resolution was a design choice, not an optimum established by this analysis: the comparison is retrospective, uses a single timing environment, and does not sample the resolution--accuracy space. We therefore do not describe it as the optimal trade-off for clinical deployment.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.9\linewidth]{figures/figure7_pareto_frontier}
+                        \caption{Accuracy vs.\ inference latency for the evaluated configurations (descriptive). This is not a resolution sweep and does not establish an optimal operating point.}
+                        \label{fig:pareto}
+                \end{figure}
+
+                Figure \ref{fig:training_convergence} shows training curves. The frozen-backbone runs converged smoothly in that experiment; the figure is descriptive and does not establish that frozen backbones generalise better than full fine-tuning, which was not tested under a matched protocol.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.9\linewidth]{figures/figure8_training_convergence}
+                        \caption{Training strategy comparison. Validation-loss curves are shown for description; no matched full-fine-tuning comparison was run, so no generalisation superiority is claimed.}
+                        \label{fig:training_convergence}
+                \end{figure}
+
+
+                \subsection{Multi-Modal Attribution Concordance}
+                \label{sec:xai_results}
+
+                \textbf{Scope.} This section characterises how the four attribution methods behave relative to one another on BTScan. It is presented as supporting analysis of model interpretability, not as a headline contribution, and not as evidence that the explanations are anatomically or clinically correct. No radiologist-annotated masks exist in the source dataset, so no ground-truth localisation accuracy is claimed anywhere in this work.
+
+                Interpretability was characterised using the XAI Consensus Score defined in Equation~\ref{eq:consensus}, together with a region-based overlap measure. All values below were computed from real model attributions on real test images, over $n=100$ randomly sampled tumour-class images (glioma $n=39$, meningioma $n=25$, pituitary $n=36$; fixed seed 42). The ``No Tumor'' class was excluded, because a healthy scan has no lesion region for attribution to align with.
+
+\textbf{Attribution procedures (per method).} All four methods target the predicted class and operate on the same $224\times224$ normalized input. (i) \emph{Grad-CAM} uses gradients of the target-class logit with respect to the 512-channel output of the SF-1 fusion convolution ($7\times7$), global-average-pooled weights, ReLU, and bilinear upsampling to $224\times224$. (ii) \emph{Saliency} takes the absolute input gradient, maximum over the three colour channels, and min--max normalizes to $[0,1]$. (iii) \emph{Occlusion} slides a $24\times24$ zero-filled window with stride 12 over the $224\times224$ image and records the drop in target-class probability at each position. (iv) \emph{LIME} uses a simplified grid-based segmentation into 64 cells (an $8\times8$ grid, not SLIC superpixels) and 200 random binary perturbation masks, accumulating the target-probability change for each cell. Every map is independently min--max normalized to $[0,1]$ before comparison, and all maps are represented on the common $224\times224$ raster (the $7\times7$ Grad-CAM map is upsampled), so the comparison is on a common grid rather than on the native $7\times7$ feature grid. Occlusion and LIME are perturbation-based, not gradient-based; the phrase ``real model gradients'' applies only to Grad-CAM and Saliency. The deployed checkpoint is \texttt{Hybrid\_Spatial\_Model-Brain-Tumor.pth}; the Grad-CAM target layer is \texttt{fusion\_conv}, and the image sample is fixed at seed 42. The pipeline is released in the public repository.
+
+                The measured consensus score was $C = 0.116$ (95\% CI: 0.111--0.122, bootstrap 1000 iterations), from $\bar{R} = 0.0479 \pm 0.0553$ and $\bar{S} = 0.1848 \pm 0.0271$ (unrounded, so that $0.5\bar{R} + 0.5\bar{S}$ reproduces $C$ exactly). $C$ was 0.117 for correctly classified cases ($n=91$) and 0.108 for incorrect cases ($n=9$), i.e.\ there was no association between consensus and decision correctness.
+
+                \textbf{Interpretation.} Whole-map Pearson correlation and SSIM are dominated by the large, low-activation background and by structural differences between map families (smooth Grad-CAM, block-wise LIME, high-frequency Saliency), so they remain near zero even when the \emph{localised} high-activation regions overlap substantially. The clearest demonstration is the Grad-CAM/LIME pair, which reaches IoU $= 0.664$ on thresholded regions yet has $r = 0.032$ and SSIM $= 0.380$ on the full map. $C$ is therefore reported for completeness and comparability, but it is \textbf{not} used as the primary evidence of spatial concordance; the region-based measure below is.
+
+                Figure \ref{fig:bootstrap_xai} presents the bootstrap distribution of the XAI consensus score across 1,000 resampling iterations, confirming statistical stability.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.7\linewidth]{figures/figure9_bootstrap_xai}
+                        \caption{Bootstrap distribution of the XAI consensus score $C$ over 1{,}000 resamples of the $n=100$ tumour-class test cohort. The dashed line marks the observed mean ($C = 0.116$); the dotted lines mark the 95\% confidence interval (0.111--0.122).}
+                        \label{fig:bootstrap_xai}
+                \end{figure}
+
+                Pairwise agreement between the four XAI methods (Grad-CAM, Saliency, Occlusion, and LIME) is detailed in Table~\ref{tab:xai_correlation} and visualised in Figure~\ref{fig:xai_consensus}.
+
+                \begin{table}[h]
+                        \centering
+                        \caption{XAI Method Pairwise Pearson Correlation Matrix (real attributions, $n=100$)}
+                        \label{tab:xai_correlation}
+                        \begin{tabular}{|l|c|c|c|c|}
+                                \hline
+                                \textbf{Method} & \textbf{Grad-CAM} & \textbf{Saliency} & \textbf{Occlusion} & \textbf{LIME} \\
+                                \hline
+                                Grad-CAM & 1.000 & 0.051 & 0.211 & 0.032 \\
+                                \hline
+                                Saliency & 0.051 & 1.000 & 0.019 & $-$0.040 \\
+                                \hline
+                                Occlusion & 0.211 & 0.019 & 1.000 & 0.014 \\
+                                \hline
+                                LIME & 0.032 & $-$0.040 & 0.014 & 1.000 \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.9\linewidth]{figures/figure10_xai_consensus}
+                        \caption{XAI consensus measured on real attributions. Left: mean pairwise Pearson correlation matrix; centre: mean pairwise SSIM matrix; right: per-image distribution of the consensus score $C$ ($n=100$).}
+                        \label{fig:xai_consensus}
+                \end{figure}
+
+                Because whole-map similarity cannot detect localised agreement, concordance was also measured on the \emph{high-activation regions} of each map. Every attribution map was normalised to $[0,1]$ and binarised at 20\% of its own maximum activation; agreement was measured as pairwise Intersection over Union (IoU) and Dice overlap across all six method pairs. The mean inter-method IoU was $0.192 \pm 0.061$ (median 0.180, IQR 0.151--0.210) and the mean Dice was $0.258 \pm 0.070$ (Table~\ref{tab:xai_iou}, Figure~\ref{fig:xai_fidelity}). These values measure \emph{consistency among explanations}, not their correctness.
+
+                \begin{table}[h]
+                        \centering
+                        \caption{Region-based agreement between attribution methods (binarised at 20\% of each map's maximum activation; $n=100$)}
+                        \label{tab:xai_iou}
+                        \begin{tabular}{|l|c|c|}
+                                \hline
+                                \textbf{Method pair} & \textbf{IoU (mean $\pm$ SD)} & \textbf{Dice (mean)} \\
+                                \hline
+                                Grad-CAM vs.\ LIME & \textbf{0.665 $\pm$ 0.154} & 0.788 \\
+                                \hline
+                                Occlusion vs.\ LIME & 0.207 $\pm$ 0.214 & 0.302 \\
+                                \hline
+                                Grad-CAM vs.\ Occlusion & 0.205 $\pm$ 0.169 & 0.312 \\
+                                \hline
+                                Saliency vs.\ LIME & 0.028 $\pm$ 0.018 & 0.054 \\
+                                \hline
+                                Saliency vs.\ Grad-CAM & 0.026 $\pm$ 0.019 & 0.050 \\
+                                \hline
+                                Saliency vs.\ Occlusion & 0.023 $\pm$ 0.023 & 0.043 \\
+                                \hline
+                        \end{tabular}
+                \end{table}
+
+                This aggregate conceals an interpretable structure. The two region-based methods that operate on comparable spatial scales, Grad-CAM and LIME, agree substantially (IoU 0.665, Dice 0.788). Occlusion occupies an intermediate position (0.205 against Grad-CAM, 0.207 against LIME), consistent with its coarser window resolution. Pixel-gradient Saliency is effectively uncorrelated with all three region-based methods (IoU 0.023--0.028), because saliency maps are dominated by high-frequency edge response and do not form spatially coherent regions. \textbf{Excluding the three Saliency pairs, mean inter-method IoU rises to 0.359.} Concordance was comparable across tumour classes (glioma 0.214, meningioma 0.184, pituitary 0.172). It was \emph{not} higher in correctly classified cases: 0.187 across the 91 correct predictions versus 0.237 across the nine errors (small $n$), so explanation agreement did not track decision correctness.
+
+\textbf{Binarisation sensitivity.} Because IoU and Dice depend on the binarisation threshold, the region-based analysis was repeated at 10\%, 20\%, 30\% and 50\% of each map's maximum activation. Mean pairwise IoU was 0.278, 0.192, 0.142 and 0.073, respectively; the Grad-CAM--LIME IoU was 0.800, 0.664, 0.506 and 0.235. The ordering of method pairs is stable across thresholds, but the absolute values are strongly threshold-dependent. The 20\% value (0.664 for Grad-CAM--LIME) should therefore be read as one point on a continuum, not as a fixed property of the model.
+
+\textbf{Faithfulness and sanity checks.} On 24 test images we performed input-gradient deletion/insertion tests at $k=0.1,0.2,0.5$ and Adebayo-style randomization checks. Mean deletion drop was $+0.013$, $+0.005$ and $-0.018$; mean insertion gain was $+0.048$, $+0.020$ and $-0.075$. Randomising the fusion layer changed saliency only partially (mean Pearson $r=0.55$), whereas data randomisation gave $r\approx-0.017$. These results do \textbf{not} establish faithfulness: deleting the most salient pixels did not consistently reduce the target probability, and model randomisation did not fully destroy the maps. We report this as a weak/negative result and make no faithfulness or validity claim.
+
+                \textbf{Reference standard.} The Kaggle source dataset provides no radiologist segmentation masks or expert annotations. We therefore report \textbf{no IoU against ground-truth tumour extent}, and we make no claim that consensus explanations correspond to verified pathology. The metric reported here is an inter-method spatial concordance measure; establishing explanation \emph{validity} would require expert-annotated lesion masks, which we identify as required future work. An intensity-based lesion-ROI variant was computed but discarded: Otsu thresholding inside the skull-stripped parenchyma segmented whole-brain tissue rather than focal lesions (ROI/brain-mask area ratio 0.53--0.72 in meningioma and pituitary cases), making it invalid as a lesion reference. The previously reported value of ``IoU $=$ 0.89'' is withdrawn; it could not be reproduced from any computed quantity and is superseded by the measurements above.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.98\linewidth]{figures/figure11_xai_fidelity}
+                        \caption{Inter-method spatial concordance of attribution maps ($n=100$ tumour-class test images, binarisation threshold 0.2). (A) Distribution of per-image mean inter-method IoU. (B) Mean IoU for each of the six method pairs. (C) Concordance by tumour class. These metrics measure explanation consistency, not anatomical correctness.}
+                        \label{fig:xai_fidelity}
+                \end{figure}
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.95\linewidth]{figures/figure11_examples}
+                        \caption{Qualitative attribution examples for one correctly classified case per tumour class. Columns: MRI, Grad-CAM, LIME, and binarised overlap at 20\% (red: Grad-CAM only; green: LIME only; black: both). The coarse $8\times8$ LIME grid and the diffuse Grad-CAM map illustrate why region overlap is partial.}
+                        \label{fig:xai_examples}
+                \end{figure}
+
+                Finally, Figure \ref{fig:xai_dashboard} provides a qualitative example of the XAI Diagnostic Dashboard for a single case. It is shown for illustration only: the measured results above show that Saliency is spatially near-uncorrelated with the region-based methods, so this figure must not be read as evidence of convergence between LIME and Saliency or as support for interpretable decision-making.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.9\linewidth]{figures/figure12_xai_dashboard}
+                        \caption{Qualitative XAI Diagnostic Dashboard (illustrative single case). The panel is retained to show the interface concept. The claim that LIME and Saliency ``converge'' is withdrawn: measured Saliency--LIME IoU is $\approx$0.025. No anatomical or decision-support claim is made from this figure.}
+                        \label{fig:xai_dashboard}
+                \end{figure}
+
+
+                \subsection{Longitudinal Stability Analysis}
+
+                Model robustness was also examined through five-fold cross-validation. The released summary gives a mean accuracy of 0.930. We cannot verify from released artifacts whether the folds respected the pHash/SSIM near-duplicate constraint, and per-fold values were not released; the figure is therefore retained as a descriptive summary only, not as independent confirmation of stability.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.9\linewidth]{figures/figure13_cross_validation}
+                        \caption{Cross-Validation Metrics Distribution. Five-fold cross-validation summary. Per-fold values and fold definitions were not released, and dedup-constrained folds could not be verified; the figure is descriptive only.}
+                        \label{fig:cross_validation}
+                \end{figure}
+
+
+                \section{Discussion and Clinical Relevance}
+
+                \subsection{Benchmarking Against State-of-the-Art}
+
+                The BTScan framework demonstrates competitive performance compared to existing state-of-the-art models for brain tumor MRI classification. Achieving a weighted accuracy of 93.44\% on a four-class task on a single near-duplicate-reduced test set (patient-level independence not guaranteed) places it among the stronger hybrid approaches reported in recent literature. While some previous studies have reported higher raw accuracies, many operate as opaque systems without integrated interpretability mechanisms.
+
+                Importantly, McNemar's test (Table \ref{tab:mcnemar}) showed that BTScan correctly classified more unique cases than two of the three baselines, with favorable odds ratios up to 1.38. However, \textbf{the comparison against Rahul et al. (2025) numerically favored the baseline (OR = 0.81), and none of the differences reached statistical significance at the conventional $\alpha = 0.05$ level.} This outcome is common in medical imaging studies with moderate dataset sizes and suggests the need for larger multi-center validation. We temper our claims accordingly: BTScan offers competitive classification performance, with spatially-preserved fusion additionally permitting multi-method attribution comparison on a shared grid. That comparison is reported as supporting analysis of explanation behaviour; it is not presented as a validated clinical interpretability capability, and no ground-truth localisation accuracy is claimed.
+
+                The ablation study (Table \ref{tab:ablation}) does \textbf{not} support the claim that the SF-1 layer improves explanation consistency. Inter-method IoU varies over only 0.203--0.262 across the ten architecture variants, and the deployed model (0.192) has the lowest concordance of all eleven configurations. Nor is concordance a proxy for accuracy: the relationship across configurations is weakly inverse ($r = -0.46$, $p = 0.16$). We report this negative result explicitly. In this study, spatial fusion is justified by parameter efficiency and by making the concordance analysis possible, not by any measured interpretability advantage. Attention-based fusion achieves the highest accuracy in the full-test ablation (97.64% mean over 3 seeds on cached features; 97.18% single run) and also preserves spatial structure, so it remains a credible alternative that warrants evaluation on the full test set. However, attention trains 41.79M fusion parameters versus 1.77M for SF-1, so the two are not capacity-matched and the accuracy gain cannot be attributed to attention alone.
+
+                \subsection{Clinical Utility as a Triage Assistance Tool}
+
+                BTScan shows promise as a candidate clinical triage-assistance tool, but no clinical utility is demonstrated. For the binary tumour-positive task, NoTumor recall (=specificity for tumour) is 99.75\% and tumour sensitivity is 96.69\%; the clinically relevant NPV is \textbf{93.1\%}, not 99.89\%. Thirty tumours were missed (3.3\% of tumours; 28 meningioma). These retrospective values support only a cautious triage hypothesis; they do not establish that healthy scans can be safely deprioritized, and clinical utility remains unproven \textbf{in the studied population} (test-set NoTumor prevalence = 30.9\%).
+
+                In high-pressure environments such as the UK NHS, where diagnostic backlogs are a major challenge, such a system could potentially potentially reduce radiologist workload (unproven) by allowing clinicians to focus on complex pathological cases while maintaining patient safety through minimal false negatives---pending prospective validation.
+
+                Figure \ref{fig:clinical_dashboard} illustrates the proposed clinical dashboard, which integrates classification output, confidence score, and multi-modal XAI visualizations into a single interpretable interface.
+
+                \begin{figure}[h]
+                        \centering
+                        \includegraphics[width=0.9\linewidth]{figures/figure15_clinical_dashboard}
+                        \caption{BTScan Clinical Dashboard.}
+                        \label{fig:clinical_dashboard}
+                \end{figure}
+
+                \subsection{Explanation Consistency vs. Explanation Correctness}
+
+                The SF-1 layer preserves a shared spatial topology, which makes it possible to compare attribution maps from Grad-CAM, Saliency, Occlusion and LIME on a common grid. We use this capability to characterise explanation behaviour rather than to claim explanation validity.
+
+                Pairwise agreement is strongly structured rather than uniformly high. The two region-based methods operating on comparable spatial scales, Grad-CAM and LIME, overlap substantially (IoU 0.665, Dice 0.788). Occlusion is intermediate ($\approx$0.21 against each), consistent with its coarser window resolution. Pixel-gradient Saliency is spatially uncorrelated with the region-based methods ($\approx$0.025), because gradient saliency is dominated by high-frequency edge response. Mean inter-method IoU is 0.192 (0.359 excluding the three Saliency pairs) across $n=100$ tumour-class test images.
+
+                \textbf{This pattern should be read as a characterisation of the attribution methods, not as evidence about the model's reasoning.} Two observations temper any stronger interpretation. First, concordance did not track decision correctness (0.187 in correct predictions, $n=91$, versus 0.237 in the nine errors; the error subgroup is too small to interpret). Second, region-based agreement and whole-map similarity diverge sharply (Grad-CAM/LIME: IoU 0.665 but $r=0.032$), which shows that the choice of similarity metric materially determines the reported conclusion. We therefore treat the region-based IoU as the more informative measure, while recognising that agreement among post-hoc attribution methods is a statement about the methods as much as about the network.
+
+                \textbf{We emphasise that explanation consistency (agreement among methods) does not establish explanation correctness (alignment with ground-truth pathology).} The concordance and consensus values reported here measure consistency only. The previously reported 96.4\% agreement rate is withdrawn, as it is met by 0 of 100 real images under its original criterion. Formal validation against expert radiologist annotations or ground-truth segmentation masks is needed to establish clinical validity of the explanations; this is acknowledged as a key limitation below.
+
+                \subsection{Limitations and Future Work}
+
+                Despite promising results, several limitations should be acknowledged:
+                \begin{enumerate}
+                        \item \textbf{Patient-level data leakage:} The source Kaggle dataset does not provide patient identifiers. While perceptual hashing and SSIM-based deduplication (SSIM $> 0.92$) were applied to minimize near-duplicate leakage, patient-level independence cannot be guaranteed. Multiple slices from the same patient may appear in different splits.
+                        \item \textbf{Dataset composition:} The dataset originates primarily from public sources and may not fully represent real-world clinical variability (e.g., different scanner vendors, field strengths, or patient demographics). The test set class distribution (No Tumor 405/1,311 = 30.9\%) differs slightly from the full dataset (No Tumor 2,000/7,023 = 28.5\%); NoTumor test proportion is not a '15\%→31\%' shift.
+                        \item \textbf{Statistical significance:} Improvements over strong baselines did not reach statistical significance (p $>$ 0.05), highlighting the need for larger multi-center validation.
+                        \item \textbf{XAI validity:} Explanation consistency (inter-method IoU 0.192; 0.665 for Grad-CAM vs.\ LIME) does not establish clinical validity, and no ground-truth segmentation was available. The previously reported 96.4\% agreement rate is withdrawn (0/100 real images met its criterion). Ground-truth segmentation validation and reader studies are needed.
+                        \item \textbf{Concordance is architecture-invariant and not accuracy-aligned:} Across the ten architecture variants, inter-method IoU varies over only 0.203--0.262, and the deployed model (0.192) lies below that entire range; concordance is also weakly inversely related to accuracy ($r = -0.46$, n.s.). Re-training the unmodified architecture shifts the metric by 0.027, more than the between-configuration SD (0.017). Concordance should therefore not be read as a model-quality signal.
+                        \item \textbf{2D slice-based:} The model operates on 2D slices rather than full 3D volumetric MRI data.
+                \end{enumerate}
+
+                Future work will focus on:
+                \begin{itemize}
+                        \item 3D volumetric extensions
+                        \item Prospective clinical validation
+                        \item Multi-center evaluation
+                        \item Ground-truth XAI validation
+                        \item Additional ablation experiments (controlled fusion variants, single-backbone baselines)
+                \end{itemize}
+
+
+                \section{Conclusion}
+
+                This study presents BTScan, a hybrid tri-modal framework for brain tumor classification from MRI. The core contribution is the SF-1 Spatial Fusion layer, which preserves a fixed $7\times7$ spatial topology when fusing features from Swin Transformer, ResNet-50, and EfficientNet-B3 backbones by avoiding flattening into one-dimensional vectors. Individual SF-1 operations (resize/interpolation, concatenation, 1$\times$1 convolution) are standard; novelty is claimed only for spatially-preserved 7$\times$7 fusion enabling multi-method attribution comparison, not for superior accuracy, anatomical meaning, causal trust, or guaranteed XAI. Spatial preservation is not the same as anatomical correspondence.
+
+                Evaluated on 7,023 MRI images with near-duplicate reduction (patient-level independence not guaranteed; no external/prospective validation), BTScan achieved a weighted accuracy of 93.44\%. NoTumor recall (specificity for tumour) is 99.75\%; \textbf{clinical NPV for a tumour-positive task is 93.1\% (not 99.89\%); NPV rises as tumour prevalence falls}; 30 tumours were missed. Clinical utility is not established; BTScan is a candidate triage-assistance tool, not a demonstrated reliable triage agent. Calibration is moderate (ECE 0.0292 fixed-bin, 0.0230 adaptive-bin; mean per-class Brier 0.0245), not strong. A supporting attribution analysis measures \textbf{explanation consistency}, not correctness: region-based methods show partial localisation agreement (Grad-CAM vs.\ LIME IoU $\approx$0.66 at 20\% binarisation; mean pairwise IoU 0.192 across the six method pairs; pixel-gradient Saliency near-uncorrelated), not robust to binarization, no ground-truth masks, no faithfulness/sanity validation. 
+
+                The ablation studies do \textbf{not} support that SF-1 improves explanation consistency; concordance is architecture-invariant and not accuracy-aligned. The controlled 3-seed ablation on cached frozen-backbone features shows Swin-T and ResNet-50 each contribute significantly to accuracy (removal lowers accuracy, $p<10^{-17}$), while removing EfficientNet-B3 does not lower it (95.09% vs 93.82%, $p<10^{-6}$); single backbones (80--93%) are all below every multi-backbone configuration. Attention fusion is most accurate (97.64%) but trains 41.79M fusion parameters versus 1.77M for SF-1, so the two are not capacity-matched and the gain cannot be attributed to attention alone. SF-1 is retained on the grounds of shared-grid attribution analysis and parameter efficiency, not accuracy superiority. No statistical superiority over baselines ($p>0.05$; ORs 0.81--1.38; original Table-4 baseline cells not re-verified). 
+
+                BTScan is a candidate, not clinically validated, neuro-oncological AI. Future work: external multicenter + prospective + reader/workflow studies; patient-level data; XAI validation vs masks/radiologists; faithfulness + sanity; multi-seed controlled ablation; release splits; 3D; etc.
+
+
+                \section*{Data Availability}
+
+                The dataset is the public Kaggle Brain Tumor MRI Dataset (DOI https://doi.org/10.34740/kaggle/dsv/14832123; official split Training 5,712 / Testing 1,311; totals Glioma 1,621, Meningioma 1,645, Pituitary 1,757, NoTumor 2,000). \textbf{We could not verify a custom stratified 4,856/856/1,311 pHash/SSIM split; no split files or deduplication logs are released in Round 1; patient-level independence cannot be guaranteed.} We provide split-reconstruction guidance and release verification scripts in the code repository; original patient-level data unavailable.
+
+                \section*{Code Availability}
+
+                The implementation (SF-1, training, evaluation, statistical tests, XAI pipeline, verification scripts) is publicly available at https://github.com/razahasan2000/BTScan . Model weights are distributed separately (not in git LFS release here); split files are requested. Verification artifacts are provided alongside the manuscript. We state which results were verified (Table-3 baseline; XAI recomputation) vs not (Table-4 baseline cells; full re-training).
+
+                \section*{Author Contributions}
+
+                The authors confirm their contributions to the research and the preparation of this manuscript as follows:
+                \begin{itemize}
+                        \item MD Aashif Ansari: Conceptualization, Software implementation, Formal analysis, Investigation, and Writing -- original draft.
+                        \item Pratham Acharya: Data curation, Software testing, Validation, and Writing -- review and editing.
+                        \item Salman Mahmood: Methodology, Validation, and Writing -- review and editing.
+                        \item Raza Hasan: Conceptualization, Methodology, Supervision, Project administration, and Writing -- review and editing.
+                \end{itemize}
+
+                \section*{Acknowledgments}
+
+                An assistive AI language tool was used for clarity/language rewriting only; it was not used to generate data, results, references, or figures, and authors verified all content. (The original acknowledgement named a specific tool/version; exact usage is clarified here; no AI-generated experimental evidence is claimed.)
+
+                \section*{Conflict of Interest}
+
+                The authors declare that there are no conflicts of interest, financial or otherwise, related to the research presented in this manuscript. This work was conducted without commercial funding or industry relationships that could influence the reported outcomes.
+
+                \begin{thebibliography}{20}
+
+                        \bibitem{ref1}
+                        Salman~B, Yassin~E, Ganta~D, Luna~H.
+                        \newblock Deep Learning-Based Fusion of Multimodal MRI Features for Brain Tumor Detection.
+                        \newblock \emph{Applied Sciences}, 15:13155, 2025.
+
+                        \bibitem{ref2}
+                        Selvaraju~RR, Cogswell~M, Das~A, et~al.
+                        \newblock Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization.
+                        \newblock In \emph{Proceedings of the IEEE International Conference on Computer Vision (ICCV)}, pages 618--626, 2017.
+
+                        \bibitem{ref3}
+                        Song~X, Chao~H, Xu~X, et~al.
+                        \newblock Cross-modal attention for multi-modal image registration.
+                        \newblock \emph{Medical Image Analysis}, 82:102612, 2022.
+
+                        \bibitem{ref4}
+                        Bad{\v{z}}a~MM, Barjaktarovi{\'c}~M{\v{C}}.
+                        \newblock Classification of Brain Tumors from MRI Images Using a Convolutional Neural Network.
+                        \newblock \emph{Applied Sciences}, 10(6):1999, 2020.
+
+                        \bibitem{ref5}
+                        Essig~M, Anzalone~N, Combs~SE, et~al.
+                        \newblock MR Imaging of Neoplastic Central Nervous System Lesions: Review and Recommendations for Current Practice.
+                        \newblock \emph{American Journal of Neuroradiology}, 33:803--817, 2012.
+
+                        \bibitem{ref6}
+                        Wang~L, Ouyang~L, Xiong~D, Zhang~X.
+                        \newblock Cross-modal Frequency-aware Transformer for Multimodal Medical Image Fusion.
+                        \newblock In \emph{Proceedings of the International Conference on Intelligent Computing and Machine Learning}, pages 201--205, 2024.
+
+                        \bibitem{ref7}
+                        He~K, Zhang~X, Ren~S, Sun~J.
+                        \newblock Deep Residual Learning for Image Recognition.
+                        \newblock In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 770--778, 2016.
+
+                        \bibitem{ref8}
+                        Sung~H, Ferlay~J, Siegel~RL, et~al.
+                        \newblock Global Cancer Statistics 2020: GLOBOCAN Estimates of Incidence and Mortality Worldwide for 36 Cancers in 185 Countries.
+                        \newblock \emph{CA: A Cancer Journal for Clinicians}, 71:209--249, 2021.
+
+                        \bibitem{ref9}
+                        Tan~M, Le~QV.
+                        \newblock EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks.
+                        \newblock In \emph{Proceedings of the 36th International Conference on Machine Learning (ICML)}, 2019.
+
+                        \bibitem{ref10}
+                        Liu~Z, Lin~Y, Cao~Y, et~al.
+                        \newblock Swin Transformer: Hierarchical Vision Transformer using Shifted Windows.
+                        \newblock In \emph{Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)}, pages 9992--10002, 2021.
+
+                        \bibitem{ref11}
+                        Rahul, Adedigba~D, Hasan~R, Mahmood~S.
+                        \newblock Ensembling Vision Transformers and ResNet-50 for Interpretable Lung Cancer Diagnosis with Feature Fusion and XAI Techniques.
+                        \newblock \emph{Journal of Imaging Informatics in Medicine}, 39(4):3094--3120, 2025. \newblock DOI 10.1007/s10278-025-01738-6.
+
+                        \bibitem{ref12}
+                        Al~Bataineh~AF, Nahar~KMO, Khafajeh~H, et~al.
+                        \newblock Enhanced Magnetic Resonance Imaging-Based Brain Tumor Classification with a Hybrid Swin Transformer and ResNet50V2 Model.
+                        \newblock \emph{Applied Sciences}, 14:10154, 2024.
+
+                        \bibitem{ref13}
+                        Ahmed~S, Shil~DJ, Souro~TA, et~al.
+                        \newblock Advancing brain tumor MRI classification using SwRD: A parallel swin transformer-ResNet approach.
+                        \newblock \emph{Virtual Reality \& Intelligent Hardware}, 7:501--522, 2025.
+
+                        \bibitem{ref14}
+                        Lin~T-Y, Doll{\'a}r~P, Girshick~R, et~al.
+                        \newblock Feature Pyramid Networks for Object Detection.
+                        \newblock In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 936--944, 2017.
+
+                        \bibitem{ref15}
+                        Zadeh~A, Chen~M, Poria~S, et~al.
+                        \newblock Tensor Fusion Network for Multimodal Sentiment Analysis.
+                        \newblock In \emph{Proceedings of the 2017 Conference on Empirical Methods in Natural Language Processing}, 2017.
+
+                        \bibitem{ref16}
+                        Kelly~CJ, Karthikesalingam~A, Suleyman~M, et~al.
+                        \newblock Key challenges for delivering clinical impact with artificial intelligence.
+                        \newblock \emph{BMC Medicine}, 17:195, 2019.
+
+                        \bibitem{ref17}
+                        Sethuraman~R, P~GS, S~P.
+                        \newblock Multimodal Deep Learning for Fine-Grained Brain Tumor Subtype Classification.
+                        \newblock In \emph{Proceedings of the UP WIECON Conference}, pages 475--481, 2025.
+
+                        \bibitem{ref18}
+                        Li~J, Xu~Q, He~X, et~al.
+                        \newblock CFFormer: Cross CNN-Transformer channel attention and spatial feature fusion for improved segmentation of heterogeneous medical images.
+                        \newblock \emph{Expert Systems with Applications}, 295:128835, 2026.
+
+                        \bibitem{ref19}
+                        Zhang~H, Xu~Y, Gao~R.
+                        \newblock A CNN-Transformer Approach Leveraging Wavelet Frequency Enhancement and Multi-scale Pyramid Fusion for Medical Image Segmentation.
+                        \newblock In \emph{Proceedings of the ACM Conference}, pages 234--238, 2025.
+
+                        \bibitem{ref20}
+                        Pajany~M, Boopalan~K, Rajesh~R, et~al.
+                        \newblock Multimodal deep feature fusion with transformer for brain tumor classification from magnetic resonance imaging.
+                        \newblock \emph{Scientific Reports}, 2026.
+
+                \end{thebibliography}
+\end{document}

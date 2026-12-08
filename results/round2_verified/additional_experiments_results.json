@@ -1,0 +1,135 @@
+{
+  "calibration": {
+    "n": 1311,
+    "K": 4,
+    "brier_multiclass": 0.024503683601435382,
+    "brier_top1": 0.04826583294275133,
+    "ece_fixed15": 0.029231527736403418,
+    "ece_adaptive15": 0.02295608344558173,
+    "frac_top1_in_last2_fixed_bins": 0.8787185354691075,
+    "note": "not claiming 'strong calibration'; adaptive binning + Brier reported; ECE method sensitivity"
+  },
+  "mcnemar_verification": {
+    "synthetic_known_case": {
+      "a_model1_correct_model2_correct": 873,
+      "b01": 78,
+      "b10": 45,
+      "d_model1_wrong_model2_wrong": 4,
+      "n": 1000,
+      "mcnemar_cc_chi2": 8.325203252032521,
+      "mcnemar_cc_p": 0.003909876320511874,
+      "mcnemar_exact_twosided_p": 0.00373144575509815,
+      "odds_ratio": 1.7333333333333334,
+      "or_wald_log95": [
+        1.2009826797418903,
+        2.501655098881314
+      ],
+      "or_method": "Wald on log(OR); Haldane-Anscombe if zero cell; OR=b01/b10 favors model1 if >1",
+      "discordant_total": 123
+    },
+    "hybrid_vs_self": {
+      "a_model1_correct_model2_correct": 1225,
+      "b01": 0,
+      "b10": 0,
+      "d_model1_wrong_model2_wrong": 86,
+      "n": 1311,
+      "mcnemar_cc_chi2": 0.0,
+      "mcnemar_cc_p": 1.0,
+      "mcnemar_exact_twosided_p": 1.0,
+      "odds_ratio": 1.0,
+      "or_wald_log95": [
+        0.019841094744370288,
+        50.400444778065484
+      ],
+      "or_method": "Wald on log(OR); Haldane-Anscombe if zero cell; OR=b01/b10 favors model1 if >1",
+      "discordant_total": 0
+    },
+    "note": "infrastructure verified; original Table-4 baseline per-sample preds NOT available -> original cells cannot be re-verified",
+    "confusion_match_requirement": "a+b+c+d=n; b01/b10 discordant pairs; verify vs 2x2; cells must match multi-class confusion"
+  },
+  "xai_faithfulness_and_sanity": {
+    "checkpoint": "C:\\Users\\Raza-SEAGUARD\\Downloads\\Brain_Tumor_XAI\\Round 1\\Analysis\\ablation_results\\models\\full_sf1_best.pth",
+    "device": "cuda",
+    "n_images": 24,
+    "method": "input-gradient saliency faithfulness (deletion/insertion) + model/data randomization sanity",
+    "note": "faithfulness != correctness; no ground-truth masks; sanity is necessary not sufficient",
+    "faithfulness_summary": {
+      "mean_deletion_drop": [
+        0.013300494601329168,
+        0.005423345913489659,
+        -0.01791686813374473
+      ],
+      "mean_insertion_gain": [
+        0.04819903212289015,
+        0.020126613322645426,
+        -0.0747248426574625
+      ],
+      "fracs": [
+        0.1,
+        0.2,
+        0.5
+      ],
+      "per_image": [
+        {
+          "p0": 0.31458213925361633,
+          "deletion_drop": [
+            -0.014826029539108276,
+            -0.0199393630027771,
+            -0.06086990237236023
+          ],
+          "insertion_gain": [
+            0.07132533192634583,
+            0.05117654800415039,
+            0.07676264643669128
+          ],
+          "fracs": [
+            0.1,
+            0.2,
+            0.5
+          ]
+        },
+        {
+          "p0": 0.3169005811214447,
+          "deletion_drop": [
+            -0.013265848159790039,
+            -0.015420883893966675,
+            -0.030591875314712524
+          ],
+          "insertion_gain": [
+            0.034299612045288086,
+            0.03369835019111633,
+            0.04439917206764221
+          ],
+          "fracs": [
+            0.1,
+            0.2,
+            0.5
+          ]
+        },
+        {
+          "p0": 0.2838973104953766,
+          "deletion_drop": [
+            0.008155733346939087,
+            -0.0013789236545562744,
+            -0.0862995982170105
+          ],
+          "insertion_gain": [
+            0.09377211332321167,
+            0.09926223754882812,
+            0.09351667761802673
+          ],
+          "fracs": [
+            0.1,
+            0.2,
+            0.5
+          ]
+        }
+      ]
+    },
+    "sanity_summary": {
+      "model_randomization_mean_pearson": 0.55153275754505,
+      "data_randomization_mean_pearson": -0.01651598955915534,
+      "interpretation": "if saliency unchanged when fusion_conv randomized or input randomized, explanations are not faithful to model; necessary-not-sufficient"
+    }
+  }
+}

@@ -49,10 +49,10 @@ Each attribution map is normalised to [0,1] and binarised at 20% of its maximum.
 | Optimizer | AdamW |
 | Learning Rate | 1e-4 |
 | Weight Decay | 1e-4 |
-| Batch Size | 32 (training), 16 (evaluation) |
-| Epochs | 50 (main), 25 (ablation) |
+| Batch Size | 16 (released `train_model.py` + revised verified runs); evaluation 16 |
+| Epochs | 50 (main); revised-paper ablation uses identical cached-feature budget across configs/seeds) |
 | Scheduler | ReduceLROnPlateau (factor=0.1, patience=5) |
-| Loss | Cross-Entropy |
+| Loss | Cross-Entropy with label smoothing 0.1 |
 | Backbone Strategy | Frozen (pretrained weights fixed) |
 
 ## Data Preprocessing
@@ -63,7 +63,7 @@ Each attribution map is normalised to [0,1] and binarised at 20% of its maximum.
 | Normalization | ImageNet mean/std (0.485, 0.456, 0.406 / 0.229, 0.224, 0.225) |
 | Augmentation | Rotation ±10°, horizontal flip, color jitter |
 | Skull Stripping | Not applied |
-| Deduplication | pHash + SSIM > 0.92 threshold |
+| Deduplication | not performed by released `train_model.py`; revised-paper near-duplicate reduction documented separately; no patient-level guarantee |
 
 ## Evaluation Metrics
 
@@ -76,31 +76,38 @@ Each attribution map is normalised to [0,1] and binarised at 20% of its maximum.
 - **XAI Consensus Score (C)**
 - **Inter-Method Region-Based IoU / Dice** (primary XAI concordance)
 
-## Ablation Study Results (n=100 tumour-class test subset, seed 42)
+## Ablation Study Results (verified Round 2; cached frozen-backbone features; full test n=1,311; 3 seeds; identical protocol; relative comparison)
 
-| Configuration | Accuracy | Inter-Method IoU | Parameters |
-|---------------|----------|------------------|------------|
-| Full Model (SF-1, deployed) | 91.0% | 0.192 | 148.2M |
-| Flattened (concat_flatten) | 90.0% | 0.203 | 145.0M |
-| Concat+GAP | 92.0% | 0.215 | 145.0M |
-| Concat+1×1 | 91.0% | 0.221 | 145.0M |
-| Attention Fusion | 96.0% | 0.235 | 145.0M |
-| w/o Swin | 86.0% | 0.238 | 80.4M |
-| w/o ResNet | 88.0% | 0.219 | 71.0M |
-| w/o EfficientNet | 91.0% | 0.208 | 110M |
-| Swin Only | 84.0% | 0.215 | 28M |
-| ResNet Only | 83.0% | 0.262 | 25M |
-| EfficientNet Only | 80.0% | 0.237 | 12M |
+| Configuration | 3-seed acc. | F1-macro | Params total / trainable / frozen (M) |
+|---------------|-------------|----------|----------------------------------------|
+| **Full SF-1** | 93.82 ± 0.23% | 0.916 | 62.90 / 1.77 / 61.13 |
+| `sf1` vs `concat_1x1` | bit-identical; same code path | identical | identical |
+| Concat + GAP | 92.58 ± 0.42% | 0.922 | 61.95 / 0.82 / 61.13 |
+| Concat + flatten | 97.20 ± 0.31% | n/a in summary | 101.27 / 40.14 / 61.13 |
+| Attention Fusion | 97.64 ± 0.33% | 0.962 | 102.92 / 41.79 / 61.13 |
+| w/o EfficientNet-B3 | 95.09 ± 0.29% | 0.929 | 52.60 / 1.57 / 51.03 |
+| w/o Swin | 88.99 ± 0.54% | 0.876 | 34.99 / 1.38 / 33.61 |
+| w/o ResNet-50 | 90.69 ± 0.74% | 0.891 | 38.34 / 0.72 / 37.62 |
+| Swin Only | 92.52 ± 1.40% | 0.858 | 28.04 / 0.53 / 27.52 |
+| ResNet-50 Only | 90.44 ± 0.89% | 0.847 | 24.69 / 1.18 / 23.51 |
+| EfficientNet-B3 Only | 80.32 ± 1.13% | 0.790 | 10.43 / 0.33 / 10.10 |
 
-Full test set accuracy (1,311 images): **93.44%** (95% CI: [92.1%, 94.7%])
+**Full test accuracy (1,311 images; original released checkpoint):** **93.44%** (95% CI: [92.6%, 94.3%]); verified weighted F1 **0.933**; MCC **0.9123**; Kappa **0.9118**. Params verified per config in `results/round2_verified/model_params.json`. Earlier n=100 values + 148.2M/145M/110M/80.4M + old key findings are superseded.
 
-### Key Findings
+### Full-model multi-seed reliability (image pipeline; full test; one fixed stratified split; 3 seeds; identical protocol)
 
-1. **SF-1 Spatial Fusion does NOT improve inter-method concordance**: The deployed model (0.192 IoU) has the lowest concordance of all 11 configurations.
-2. **Fusion design has no measurable effect on concordance**: Inter-method IoU varies only 0.203–0.262 (SD = 0.017) across the 10 variants.
-3. **Concordance is not a proxy for accuracy**: Accuracy vs. IoU across configurations shows r = −0.46 (p = 0.16).
-4. **Between-run variation exceeds between-configuration variation**: Re-training the identical architecture moves IoU by 0.027, larger than the between-configuration SD (0.017).
-5. **Attention fusion achieves highest accuracy** (96.0% on evaluation subset) and also preserves spatial structure.
+- Seed 42: 93.90%; Seed 123: 94.36%; Seed 2026: 93.90%
+- Mean ± SD: **94.05 ± 0.26%**; 95% CI ± 0.30%; 3-seed majority vote 94.20%; released checkpoint 93.44%
+- Label smoothing 0.1; AdamW; 50 epochs; batch size 16; frozen backbones; only SF-1 + classifier trained
+
+### Key Findings (corrected, verified)
+
+1. **SF-1 spatial fusion** enables a shared 7x7 grid for multi-method attribution; it does **not** improve accuracy or inter-method concordance over simple concat in the controlled cached-feature ablation.
+2. **No configuration is significantly better than Full SF-1** in paired tests after capacity consideration; no SF-1 accuracy/concordance improvement.
+3. **Concordance is architecture-invariant and not accuracy-aligned**; inter-method IoU varies without tracking accuracy; re-training variation matters.
+4. **Attention + concat_flatten can reach higher accuracy but are confounded** by trainable capacity; not evidence of SF-1 superiority; Attention fusion is a separate configuration with verified higher accuracy in this cached-feature setting.
+5. **`sf1` and `concat_1x1` are bit-identical** in released `SpatialHybridModel`; report as implementation equivalence, not a variant comparison.
+6. **Claims removed:** no "leakage-free"; no SF-1 accuracy improvement; no SF-1 XAI improvement; no anatomical/causal/faithfulness validation; no clinical utility.
 
 ## XAI Consensus Analysis (n=100 tumour-class test images, seed 42)
 
@@ -135,8 +142,8 @@ Full test set accuracy (1,311 images): **93.44%** (95% CI: [92.1%, 94.7%])
 
 ## Limitations
 
-1. Patient-level data leakage cannot be guaranteed (no patient IDs in source dataset)
-2. Test set class distribution differs from full dataset (No Tumor: 31% vs 15%)
+1. Patient-level data leakage cannot be guaranteed (and patient-level independence cannot be verified) (no patient IDs in source dataset)
+2. Test set class distribution differs from full dataset (No Tumor test 30.9%; full dataset 28.5%; remote earlier said 31% vs 15%)
 3. XAI consistency (inter-method agreement) does **not** establish clinical validity
 4. No ground-truth segmentation masks available in Kaggle dataset
 5. Model operates on 2D slices, not 3D volumes
@@ -145,3 +152,16 @@ Full test set accuracy (1,311 images): **93.44%** (95% CI: [92.1%, 94.7%])
 ## References
 
 See the paper references for detailed citations.
+
+## Round 2 verified corrections (repo sync; no reviewer comments)
+
+- **Clinical NPV**: earlier **99.89%** was wrong for the verified task. Binary tumour-positive NPV = TN/(TN+FN) = **404/434 = 93.1%**; NoTumor recall / specificity for tumour = **99.75%**; tumour sensitivity = **96.69%**; PPV = **0.9989**; 30 missed tumours (28 meningioma); 1 false positive. NoTumor recall for NoTumor-as-positive 99.89% in `results/xai...` must not be confused with corrected binary tumour-positive NPV.
+- **Calibration**: ECE fixed-15 **0.0292**; ECE adaptive-15 **0.0230**; Brier multiclass mean per class **0.0245**; Brier top-1 **0.0483**; remote earlier ECE 0.0531 superseded.
+- **Data integrity**: NOT "leakage-free"; no patient-level independence; no unverified pHash/SSIM + 70/15/15 in released training; verified Kaggle Training 5,712 + Testing 1,311; total 7,023.
+- **Title/novelty**: title corrected; SF-1 contribution is spatially-preserved 7x7 fusion enabling multi-method attribution comparison on a common grid; **not** accuracy/anatomical/causal/faithfulness improvement.
+- **XAI**: explanation **consistency**, not clinical validity; verified C=0.116; mean inter-method IoU=0.192; Dice=0.258; Grad-CAM vs LIME IoU=0.665; separate recomputation also reports Grad-CAM-LIME IoU@0.2=0.6391 + mean 0.188 in Round 2 `figure11_regenerated_metrics.json`, while released paper uses its verified `results/xai_consensus_results.json`; pixel Saliency spatially uncorrelated; no ground-truth masks; no faithfulness clinical claims. Faithfulness/sanity checks are weak/negative where executed, not established.
+- **Params**: Full SF-1 verified 62.90M total / 1.77M trainable / 61.13M frozen; stale 148.2M / 145M / 110M / 80.4M figures superseded; EfficientNet-B3 `features_only[-1]` = 384 ch @ 7x7; total input channels 3,200.
+- **Ablation**: `sf1` and `concat_1x1` bit-identical same code path; no SF-1 accuracy/concordance improvement over simple concat after capacity; Attention/flatten higher accuracy confounded by trainable capacity; concordance architecture-invariant + not accuracy-aligned; cached-feature ablation not end-to-end retraining.
+- **Threshold 0.85**: criterion = 100% sensitivity (0 FN) on validation, not "optimal", not test-tuned.
+- **McNemar / OR**: verify counts + direction + which test; no stale 99.89 OR etc. Hybrid-vs-self sanity b01=b10=0 p=1 OR=1 not evidence; paired tests vs baselines p>0.05 non-significant; no unsupported odds ratios.
+- **Repo hygiene**: Round 1 untouched; repo sync excludes reviewer comments, response letter, audit working notes, revision-history reviewer responses, raw reviewer files.

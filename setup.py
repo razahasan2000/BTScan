@@ -1,6 +1,6 @@
 """
-BTScan: Spatially Preserved CNN Transformer Fusion for Multi-Method XAI Consensus
-in Brain Tumor MRI Classification
+BTScan: Spatially Preserved CNN-Transformer Fusion
+for Brain Tumor MRI Classification with Multi-Method Attribution Analysis
 
 Setup script for installing the BTScan package.
 """
@@ -15,10 +15,10 @@ with open("requirements.txt", "r", encoding="utf-8") as fh:
 
 setup(
     name="btscan",
-    version="1.0.0",
+    version="1.2.0",
     author="Raza Hasan, MD Aashif Ansari, Pratham Acharya, Salman Mahmood",
     author_email="raza.hasan@solent.ac.uk",
-    description="BTScan: Spatially Preserved CNN Transformer Fusion for Multi-Method XAI Consensus in Brain Tumor MRI Classification",
+    description="BTScan: Spatially Preserved CNN-Transformer Fusion for Brain Tumor MRI Classification with Multi-Method Attribution Analysis",
     long_description=long_description,
     long_description_content_type="text/markdown",
     url="https://github.com/razahasan2000/BTScan",

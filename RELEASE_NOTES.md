@@ -1,5 +1,34 @@
 # BTScan Release Notes
 
+## v1.2 (2026-12-08) - Round 2 verified corrections + revised manuscript sync (no reviewer comments)
+
+### Corrections to previously published claims
+
+| Area | Previously published | Corrected verified value |
+|------|---------------------|--------------------------|
+| Title | BTScan...Multi Method XAI Consensus... | BTScan: Spatially Preserved CNN-Transformer Fusion for Brain Tumor MRI Classification with Multi-Method Attribution Analysis |
+| NPV | No Tumor NPV 99.89% | Binary tumour-positive NPV = TN/(TN+FN) = 404/434 = **93.1%** |
+| NoTumor recall | No Tumor Recall 99.75% | NoTumor recall / specificity for tumour **99.75%** |
+| Tumour metrics | clinical triage 99.75 recall + 99.89 NPV | Tumour sensitivity **96.69%**; PPV **0.9989**; NPV **0.9309**; 30 missed tumours (28 meningioma); 1 FP |
+| ECE | ECE 0.0531 | ECE fixed-15 **0.0292**; adaptive-15 **0.0230**; Brier multiclass **0.0245**; Brier top-1 **0.0483** |
+| Splits | Leakage-free + pHash/SSIM + 70/15/15 + 4,856/856/1,311 | Verified Kaggle Training **5,712** + Testing **1,311**; no patient-level independence; no leakage-free claim; released `train_model.py` unstratified 85/15 + no dedup + no seeds + `label_smoothing=0.1` + batch 16 |
+| Accuracy CI | [92.1%, 94.7%] | Verified accuracy **93.44%**; 95% CI **[92.6%, 94.3%]** (see revised paper); F1 **0.933**; MCC **0.9123**; Kappa **0.9118** |
+| Params | 148.2M / 145M / 110M / 80.4M etc. | Full SF-1 **62.90M total / 1.77M trainable / 61.13M frozen**; per-config verified `results/round2_verified/model_params.json`; 3,200 input channels |
+| SF-1 novelty | improves accuracy / concordance / clinical validity | Spatially preserved 7x7 fusion enables multi-method attribution on common grid; no accuracy/anatomical/causal/faithfulness improvement; no clinical validity |
+| XAI | consistency=validity | Explanation **consistency** only; C=0.116; IoU=0.192; Dice=0.258; Grad-CAM vs LIME IoU=0.665; no masks; no faithfulness clinical claims; no anatomical validity |
+| `sf1` vs `concat_1x1` | variant comparison | **Bit-identical same code path** |
+| Multi-seed | not in v1.1 docs | Full-model multi-seed **94.05 ± 0.26%**; seeds 93.90 / 94.36 / 93.90; ensemble 94.20; released checkpoint 93.44; one fixed split; not patient-independent |
+| Ablation | n=100 confounded + wrong params | Verified full-test cached-feature ablation n=1,311; 3 seeds; capacity accounting; no SF-1 superiority; Attention/flatten confounded; `cached_ablation_*.json` |
+| Threshold 0.85 | anywhere "optimal" or test-tuned | **100% sensitivity (0 FN) on validation**; not test-tuned |
+| McNemar/OR | ambiguous | Verify counts + direction; paired tests p>0.05 non-significant; no unsupported OR; hybrid-vs-self sanity not evidence |
+| XAI sanity/faithfulness | not in v1.1 | Executed checks are weak/negative where run; not established; no masks/faithfulness clinical claims |
+
+### Package synced
+- Revised manuscript (`paper/main.tex`, `paper/main.pdf`, `paper/main_revised_highlighted.tex`, `paper/main_revised_highlighted.pdf`, `paper/figures/`, `paper/autarticle.cls`, `paper/README.txt` - **reviewer comments / response letter excluded**)
+- Verified results (`results/round2_verified/*.json` + multiseed `.csv`; **no reviewer comments**)
+- No raw reviewer files, response letter, comment matrix, working audit, or reviewer-response notes added.
+
+---
 ## v1.1 (2025-11-01) — Critical XAI Metrics Correction
 
 ### 🔴 Breaking Changes: All Previous XAI Values Withdrawn
@@ -24,11 +53,12 @@ The previously reported XAI metrics (C = 0.7458, agreement rate = 96.4%) were **
    - Figure 1: "96.4% Multi-modal Alignment" badge → "Inter-Method Alignment" (no percentage); duplicate Occlusion panel removed
    - Figure 9: Bootstrap distribution re-plotted from real per-image C values (mean 0.116, CI 0.111–0.122)
 
-### Classification Performance (Unchanged)
-- Weighted Accuracy: 93.44% (95% CI: [92.1%, 94.7%])
-- Weighted F1: 0.9335
-- No Tumor Recall: 99.75%, NPV: 99.89%
-- ECE: 0.0531
+### Classification Performance (v1.1 XAI-only scope; corrected in v1.2)
+- Weighted Accuracy verified: 93.44% (95% CI: [92.6%, 94.3%])
+- Weighted F1 verified: 0.933 (recomputed 0.93346); MCC 0.9123; Kappa 0.9118
+- NoTumor recall / specificity for tumour: 99.75%; corrected binary tumour-positive NPV 93.1% (earlier NPV 99.89% was wrong; corrected in v1.2)
+- Tumour sensitivity 96.69%; PPV 0.9989; 30 missed tumours (28 meningioma); 1 FP
+- Calibration corrected in v1.2: ECE fixed-15 0.0292; adaptive-15 0.0230; Brier multiclass 0.0245; Brier top-1 0.0483 (earlier ECE 0.0531 was wrong)
 
 ### Files Updated in This Release
 - `README.md` — Complete rewrite with corrected metrics

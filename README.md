@@ -1,4 +1,4 @@
-# BTScan: Spatially Preserved CNN Transformer Fusion for Multi-Method XAI Consensus in Brain Tumor MRI Classification
+# BTScan: Spatially Preserved CNN-Transformer Fusion for Brain Tumor MRI Classification with Multi-Method Attribution Analysis
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-orange.svg)](https://pytorch.org/)
@@ -11,23 +11,25 @@ BTScan (BrainTechScan) is a hybrid tri-modal deep learning framework for brain t
 
 ### Key Features
 
-- **SF-1 Spatial Fusion Layer**: Preserves 7×7 spatial topology across 3,200 heterogeneous feature channels
+- **SF-1 Spatial Fusion Layer**: Preserves 7x7 spatial topology across 3,200 heterogeneous feature channels
 - **Tri-Modal Architecture**: Swin Transformer + ResNet-50 + EfficientNet-B3
-- **Multi-Method XAI Consensus**: Quantitative consensus scoring across 4 XAI methods
-- **Clinical Triage**: 99.75% recall and 99.89% NPV for "No Tumor" class
-- **Leakage-Free Validation**: pHash/SSIM-based deduplication with 70/15/15 split
+- **Multi-Method Attribution Analysis**: Quantitative inter-method comparison across Grad-CAM, Saliency, Occlusion, LIME on shared 7x7 grid; explanation consistency, not clinical validity
+- **Candidate clinical triage support**: NoTumor recall / specificity for tumour 99.75%; corrected binary tumour-positive NPV 93.1%; no clinical utility demonstrated
+- **Data integrity**: no patient-level independence guarantee; verified Kaggle train/test counts; near-duplicate reduction documented separately; no 'leakage-free' claim; released `train_model.py` uses unstratified 85/15 validation
 
 ### Performance Metrics (Test Set: 1,311 images)
 
 | Metric | Value | 95% CI (Bootstrap) |
 |--------|-------|-------------------|
-| Weighted Accuracy | 93.44% | [92.1%, 94.7%] |
-| Weighted F1-Score | 0.9335 | [0.920, 0.948] |
+| Weighted Accuracy | 93.44% | [92.6%, 94.3%] |
+| Weighted F1-Score | 0.933 | verified test F1 (0.93346 recomputed) |
 | MCC | 0.9123 | [0.894, 0.930] |
 | Cohen's Kappa | 0.9118 | [0.895, 0.928] |
-| ECE (Calibration) | 0.0531 | — |
+| ECE (fixed 15-bin) | 0.0292 | verified |
+| ECE (adaptive 15-bin) | 0.0230 | verified |
+| Brier multiclass (mean per class) | 0.0245 | verified |
 | **No Tumor Recall** | **99.75%** | **[99.2%, 100%]** |
-| **No Tumor NPV** | **99.89%** | **[99.7%, 100%]** |
+| **NoTumor NPV (binary tumour-positive task)** | **93.1%** | corrected TN/(TN+FN)=404/434 |
 | XAI Consensus Score (C) | 0.116 | [0.111, 0.122] |
 | Inter-Method IoU (mean) | 0.192 ± 0.061 | — |
 | Inter-Method Dice (mean) | 0.258 ± 0.070 | — |
@@ -156,13 +158,21 @@ The dataset is the publicly available **Kaggle Brain Tumor MRI Dataset**:
 
 ### Dataset Split
 
-| Split | Images | Percentage |
-|-------|--------|------------|
-| Training | 4,856 | 69.1% |
-| Validation | 856 | 12.2% |
-| Test | 1,311 | 18.7% |
+**Verified Kaggle shipped split (on disk):** 7,023 images total; Kaggle `Training` 5,712; Kaggle `Testing` 1,311. Kaggle ships `Training/` + `Testing/`; no patient identifiers are provided; no patient-level leakage prevention or independence can be claimed. Earlier 70/15/15 + 4,856/856/1,311 manuscript figures were inconsistent with the shipped source; the revised paper corrects these.
 
-**Note**: pHash/SSIM-based deduplication (SSIM > 0.92) was applied to minimize near-duplicate leakage across splits. Patient-level separation cannot be guaranteed as the source dataset does not provide patient identifiers.
+**Released `src/train_model.py`:** creates an *unstratified* `random_split` validation subset (85% train / 15% validation) from Kaggle `Training`, keeping Kaggle `Testing` held out. It is not seeded. No pHash/SSIM deduplication is performed in the released training script; revised-paper analyses document near-duplicate reduction separately, which still cannot guarantee patient-level independence.
+
+**Verified class composition (Kaggle on disk):**
+
+| Class | Kaggle Training | Kaggle Testing |
+|-------|-----------------|----------------|
+| Glioma | 1,321 | 300 |
+| Meningioma | 1,339 | 306 |
+| No Tumor | 1,595 | 405 |
+| Pituitary | 1,457 | 300 |
+| **Total** | **5,712** | **1,311** |
+
+**Additional revised-paper experiments:** one reproducible fixed stratified 85/15 split for new multi-seed + ablation runs; near-duplicate reduction documented; results are not patient-level independent.
 
 ### Downloading the Dataset
 
@@ -253,33 +263,29 @@ sha256sum models/Hybrid_Spatial_Model-Brain-Tumor.pth
 
 ## Ablation Studies
 
-### Component Contributions (evaluated on n=100 tumour-class test subset, seed 42)
+**Verified revised-paper ablation (cached frozen-backbone features; full test n=1,311; 3 seeds; identical protocol; relative comparison, not image-pipeline numerical equivalence).** Params total / trainable / frozen (millions).
 
-| Configuration | Accuracy | Inter-Method IoU | Parameters |
-|---------------|----------|------------------|------------|
-| Full Model (SF-1, deployed) | 91.0% | 0.192 | 148.2M |
-| Flattened (concat_flatten) | 90.0% | 0.203 | 145.0M |
-| Concat+GAP | 92.0% | 0.215 | 145.0M |
-| Concat+1×1 | 91.0% | 0.221 | 145.0M |
-| Attention Fusion | 96.0% | 0.235 | 145.0M |
-| w/o Swin | 86.0% | 0.238 | 80.4M |
-| w/o ResNet | 88.0% | 0.219 | 71.0M |
-| w/o EfficientNet | 91.0% | 0.208 | 110M |
-| Swin Only | 84.0% | 0.215 | 28M |
-| ResNet Only | 83.0% | 0.262 | 25M |
-| EfficientNet Only | 80.0% | 0.237 | 12M |
+| Configuration | 3-seed acc. | F1-macro | Params total / trainable / frozen |
+|---------------|-------------|----------|-----------------------------------|
+| **Full SF-1** | 93.82 ± 0.23% | 0.916 | 62.90 / 1.77 / 61.13 |
+| `sf1` vs `concat_1x1` | **bit-identical; same code path** | identical | identical |
+| Concat + GAP | 92.58 ± 0.42% | 0.922 | 61.95 / 0.82 / 61.13 |
+| Concat + flatten | 97.20 ± 0.31% | n/a (reported in paper table source if available) | 101.27 / 40.14 / 61.13 |
+| Attention fusion | 97.64 ± 0.33% | 0.962 | 102.92 / 41.79 / 61.13 |
+| w/o EfficientNet-B3 | 95.09 ± 0.29% | 0.929 | 52.60 / 1.57 / 51.03 |
+| w/o Swin-T | 88.99 ± 0.54% | 0.876 | 34.99 / 1.38 / 33.61 |
+| w/o ResNet-50 | 90.69 ± 0.74% | 0.891 | 38.34 / 0.72 / 37.62 |
+| Swin-T only | 92.52 ± 1.40% | 0.858 | 28.04 / 0.53 / 27.52 |
+| ResNet-50 only | 90.44 ± 0.89% | 0.847 | 24.69 / 1.18 / 23.51 |
+| EfficientNet-B3 only | 80.32 ± 1.13% | 0.790 | 10.43 / 0.33 / 10.10 |
 
-### Key Findings
+**Verified parameter counts** (`model_params.json`, instantiated models; total / trainable / frozen millions): Full SF-1 **62.90 / 1.77 / 61.13**; verified per-config values in `results/round2_verified/model_params.json`. Older 148.2M / 145M repo-doc figures are superseded.
 
-1. **SF-1 Spatial Fusion**: Does **not** improve inter-method concordance; deployed model (0.192 IoU) has the **lowest** concordance of all 11 configurations.
-2. **Fusion design has no measurable effect on concordance**: Inter-method IoU varies only 0.203–0.262 (SD = 0.017) across 10 variants.
-3. **Concordance is not a proxy for accuracy**: Accuracy vs. IoU across configurations shows r = −0.46 (p = 0.16).
-4. **Between-run variation exceeds between-configuration variation**: Re-training the identical architecture moves IoU by 0.027, larger than the between-configuration SD (0.017).
-5. **Attention fusion achieves highest accuracy** (96.0% on evaluation subset) and also preserves spatial structure.
+**Full-model multi-seed reliability (image pipeline; full test; one fixed stratified split; 3 seeds; label smoothing 0.1; AdamW; 50 epochs; batch 16):** Seed 42 93.90%; Seed 123 94.36%; Seed 2026 93.90%; **mean ± SD 94.05 ± 0.26%**; 3-seed majority vote 94.20%; released checkpoint 93.44%. These results do not establish that SF-1 improves accuracy or explanation concordance; earlier claims to that effect are not supported. `sf1` and `concat_1x1` are bit-identical in released `SpatialHybridModel`.
 
-> **Note**: These ablation results were computed on a fixed n=100 tumour-class test subset (seed 42) to isolate architectural effects from data variance. The full test set accuracy for the deployed model remains 93.44% (95% CI: [92.1%, 94.7%]).
+**Honest scope:** ablation is a controlled cached-feature ablation, not end-to-end retraining; no significance over Full SF-1 after capacity adjustment; Attention/flatten can reach higher accuracy but are not claims about SF-1 superiority; concordance is architecture-invariant and not accuracy-aligned.
 
----
+**Verified results artifacts:** `results/round2_verified/cached_ablation_results.json`, `cached_ablation_analysis.json`, `multiseed_summary_partial.json`, `model_params.json`, `paired_comparisons.json`.
 
 ## XAI Consensus Analysis
 
@@ -328,7 +334,7 @@ If you use this code or dataset in your research, please cite:
 
 ```bibtex
 @article{hasan2025btscan,
-  title={BTScan: Spatially Preserved CNN Transformer Fusion for Multi Method XAI Consensus in Brain Tumor MRI Classification},
+  title={BTScan: Spatially Preserved CNN-Transformer Fusion for Brain Tumor MRI Classification with Multi-Method Attribution Analysis},
   author={Hasan, Raza and Ansari, MD Aashif and Acharya, Pratham and Mahmood, Salman},
   journal={Amirkabir University of Technology Journal},
   year={2025},

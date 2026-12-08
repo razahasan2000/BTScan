@@ -1,0 +1,9 @@
+{
+  "ece_fixed15": 0.029231527736403418,
+  "ece_adaptive15": 0.023332984028291745,
+  "brier_multiclass_summed": 0.09801473440574153,
+  "brier_multiclass_mean_per_class": 0.024503683601435382,
+  "brier_top1": 0.04826583294275133,
+  "n": 1311,
+  "frac_last2_fixed": 0.8787185354691075
+}
