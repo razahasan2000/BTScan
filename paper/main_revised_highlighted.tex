@@ -6,6 +6,7 @@
 \usepackage{graphicx}
 \usepackage{caption , subcaption}
 \usepackage{booktabs}
+\def\AMStitle{MSC (2020):}
 \providecommand{\url}[1]{\texttt{#1}}
 
 % Remove template preprint / publisher footer; show only date on title page.
@@ -68,14 +69,16 @@ Brain Tumor Classification
                                         \\
                                         Swin Transformer; ResNet-50; EfficientNet-B3
 \end{added}
-\end{keywords}
-\begin{abstract}
-                                        The clinical management of central nervous system neoplasms remains challenging, with nearly 300,000 new cases annually. While MRI is the gold standard for non-invasive assessment, manual interpretation suffers from inter-observer variability and growing backlogs. We propose BTScan, a hybrid tri-modal framework that integrates Swin Transformer global context with hierarchical features from ResNet-50 and EfficientNet-B3. Central to the architecture is the SF-1 Spatial Fusion layer, which preserves a shared $7\times7$ spatial topology across 3,200 heterogeneous feature channels, avoiding the destructive flattening common in conventional ensembles. The shared topology additionally allows attribution maps from four methods (Grad-CAM, Saliency, Occlusion, LIME) to be compared on a common spatial grid; we report this as a supporting analysis of explanation behaviour, not as evidence of clinical validity. Evaluated on 7,023 MRI images with near-duplicate reduction (perceptual hashing and SSIM); patient-level independence cannot be guaranteed, BTScan achieved a weighted accuracy of 93.44\% (95\% CI: 92.6\%--94.3\%) and a weighted F1-score of 0.933. Of particular clinical importance is the performance on the ``No Tumor'' class, where the model achieved NoTumor recall (specificity for tumour) of 99.75\% (95\% CI: 99.2\%--100\%); the clinically relevant NPV for a binary tumour-positive task is 93.1\% (=NoTumor precision 0.931), not 99.89\%; NoTumor test prevalence is 30.9\% (NoTumor is 28.5\% of the full dataset). Calibration is moderate rather than strong: ECE is 0.0292 with fixed 15-bin and 0.0233 with adaptive binning, and the mean per-class Brier score is 0.0245. In the supporting attribution analysis on 100 tumour-class test images, region-based methods agreed on localisation (Grad-CAM vs.\ LIME IoU $=$ 0.665), while the mean across all six method pairs was 0.192; pixel-gradient Saliency was spatially uncorrelated with the region-based methods. Whole-map linear similarity was low ($C = 0.116$, 95\% CI 0.111--0.122), indicating that such metrics are dominated by background rather than by sparse high-activation regions. No ground-truth segmentation masks were available, so these values measure explanation consistency rather than anatomical validity. McNemar's tests showed numerically favorable but non-significant improvements over strong baselines ($p > 0.05$; odds ratios 0.81--1.38). These results suggest BTScan is a candidate triage-assistance tool, but clinical utility is not established: patient-level independence is not guaranteed, no external or prospective validation was performed, and explanation consistency does not establish explanation correctness.\color{black}
-                                \end{abstract}
-
-%                               \begin{AMS}
+\end{keywords} %                               \begin{AMS}
 %                                               68T07; 68U10; 92C55
 %                               \end{AMS}
+\begin{abstract}
+                                        The clinical management of central nervous system neoplasms remains challenging, with nearly 300,000 new cases annually. While MRI is the gold standard for non-invasive assessment, manual interpretation suffers from inter-observer variability and growing backlogs. We propose BTScan, a hybrid tri-modal framework that integrates Swin Transformer global context with hierarchical features from ResNet-50 and EfficientNet-B3. Central to the architecture is the SF-1 Spatial Fusion layer, which preserves a shared $7\times7$ spatial topology across 3,200 heterogeneous feature channels, avoiding the destructive flattening common in conventional ensembles. The shared topology additionally allows attribution maps from four methods (Grad-CAM, Saliency, Occlusion, LIME) to be compared on a common spatial grid; we report this as a supporting analysis of explanation behaviour, not as evidence of clinical validity. Evaluated on 7,023 MRI images with near-duplicate reduction (perceptual hashing and SSIM); patient-level independence cannot be guaranteed, BTScan achieved a weighted accuracy of 93.44\% (95\% CI: 92.6\%--94.3\%) and a weighted F1-score of 0.933. Of particular clinical importance is the performance on the ``No Tumor'' class, where the model achieved NoTumor recall (specificity for tumour) of 99.75\% (95\% CI: 99.2\%--100\%); the clinically relevant NPV for a binary tumour-positive task is 93.1\% (=NoTumor precision 0.931), not 99.89\%; NoTumor test prevalence is 30.9\% (NoTumor is 28.5\% of the full dataset). Calibration is moderate rather than strong: ECE is 0.0292 with fixed 15-bin and 0.0233 with adaptive binning, and the mean per-class Brier score is 0.0245. In the supporting attribution analysis on 100 tumour-class test images, region-based methods agreed on localisation (Grad-CAM vs.\ LIME IoU $=$ 0.665), while the mean across all six method pairs was 0.192; pixel-gradient Saliency was spatially uncorrelated with the region-based methods. Whole-map linear similarity was low ($C = 0.116$, 95\% CI 0.111--0.122), indicating that such metrics are dominated by background rather than by sparse high-activation regions. No ground-truth segmentation masks were available, so these values measure explanation consistency rather than anatomical validity. McNemar's tests showed numerically favorable but non-significant improvements over strong baselines ($p > 0.05$; odds ratios 0.81--1.38). These results suggest BTScan is a candidate triage-assistance tool, but clinical utility is not established: patient-level independence is not guaranteed, no external or prospective validation was performed, and explanation consistency does not establish explanation correctness.
+                                \end{abstract}
+
+\begin{AMS}
+68T07; 68U10; 62H30
+\end{AMS}
 \end{frontmatter}
 \section{Introduction}
 \begin{deleted}
@@ -909,7 +912,7 @@ The authors confirm their contributions to the research and the preparation of t
 \end{deleted}
 \begin{added}
 \section*{Acknowledgments}
-During the preparation and revision of this manuscript, the authors used an assistive AI language tool solely for language polishing, grammar correction, and improving the clarity and readability of author-written text. The tool was not used for study design, data generation, model training, statistical analysis, figure creation, or bibliographic reference generation. All content was carefully reviewed, edited, and verified by the authors, who take full responsibility for the accuracy and integrity of the published work.
+During the preparation and revision of this manuscript, the authors used an assistive AI language tool solely for language polishing, grammar correction, and improving the clarity and readability of author-written text. The tool was not used for study design, data generation, model training, statistical analysis, or bibliographic reference generation. All content was carefully reviewed, edited, and verified by the authors, who take full responsibility for the accuracy and integrity of the published work.
 \end{added}
 \section*{Conflict of Interest}
 The authors declare that there are no conflicts of interest, financial or otherwise, related to the research presented in this manuscript. This work was conducted without commercial funding or industry relationships that could influence the reported outcomes.
